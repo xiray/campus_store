@@ -1,9 +1,9 @@
-node_modules
+﻿node_modules
 .next
 .next-dev
 data/*.db
 data/*.db-*
-uploads
+/uploads
 *.log
 *.tsbuildinfo
 .env*.local
