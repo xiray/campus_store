@@ -1,0 +1,11 @@
+node_modules
+.next
+.next-dev
+data/*.db
+data/*.db-*
+uploads
+*.log
+*.tsbuildinfo
+.env*.local
+next-env.d.ts
+.workbuddy/
