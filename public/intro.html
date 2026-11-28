@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>拾集 · 让闲置，再遇见。</title>
+<meta name="description" content="拾集是校园二手集市：拍照上架，AI 写描述，滑动确认交易。让闲置，再遇见。">
+<meta name="theme-color" content="#f7f5f0" id="themeColor">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23188a5a'/%3E%3Cpath d='M12 28c0-6 4-10 10-10 0 6-4 10-10 10Z' fill='%23fff' opacity='.92'/%3E%3Cpath d='M12 28c3-2 7-6 8-10' stroke='%23188a5a' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>
+  try {
+    if (localStorage.getItem('campus_theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  } catch (e) {}
+</script>
+<style>
+  :root{
+    --bg:#f7f5f0; --surface:#ffffff; --surface-2:#faf8f3; --text:#1c2320; --text-2:#5c6763;
+    --line:#e4ded2; --accent:#188a5a; --accent-soft:#e4f3ea; --accent-ink:#0c5a3a;
+    --accent2:#e8962a; --danger:#c94f3d;
+    --radius:20px; --shadow:0 12px 34px -16px rgba(28,35,32,.28);
+    --sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:ui-monospace,"Cascadia Code",monospace;
+    --ease:cubic-bezier(.22,.75,.2,1);
+  }
+  html[data-theme="dark"]{
+    --bg:#0f1412; --surface:#171d1a; --surface-2:#1d2521; --text:#e9eeeb; --text-2:#9aa8a2;
+    --line:#2a342f; --accent:#3ecf8e; --accent-soft:#15291f; --accent-ink:#8fe6bd;
+    --accent2:#f2b357; --shadow:0 16px 40px -20px rgba(0,0,0,.8);
+  }
+
+  *,*::before,*::after{box-sizing:border-box}
+  html{color-scheme:light;background:var(--bg)}
+  html[data-theme="dark"]{color-scheme:dark}
+  html,body{height:100%}
+  body{
+    margin:0;
+    height:100svh;
+    overflow:hidden;
+    overscroll-behavior:none;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    font-size:16px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    text-rendering:optimizeLegibility;
+    -webkit-tap-highlight-color:transparent;
+    transition:background-color .35s ease,color .35s ease;
+  }
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    background:
+      radial-gradient(58ch 46ch at 92% -12%, var(--accent-soft), transparent 72%),
+      radial-gradient(46ch 36ch at -8% 108%, rgba(232,150,42,.07), transparent 72%);
+  }
+  body::after{
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    opacity:.028;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  ::selection{background:var(--accent);color:#fff}
+  html[data-theme="dark"] ::selection{color:#08231a}
+  a{color:inherit}
+  button{font:inherit;color:inherit}
+  button,a,summary{-webkit-tap-highlight-color:transparent}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+  .svg-defs{position:absolute;width:0;height:0;overflow:hidden}
+  .icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .icon-sun{display:none}
+  html[data-theme="dark"] .icon-sun{display:block}
+  html[data-theme="dark"] .icon-moon{display:none}
+
+  /* ---------- chrome ---------- */
+  .progress{
+    position:fixed;top:0;left:0;right:0;height:2px;z-index:80;
+    background:var(--line);
+  }
+  .progress span{
+    display:block;height:100%;width:0;
+    background:var(--accent);
+    transition:width .6s var(--ease);
+  }
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:60;
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
+    padding:clamp(16px,2.6vw,28px) clamp(20px,4.4vw,64px);
+    pointer-events:none;
+  }
+  .brand{display:flex;align-items:center;gap:10px;pointer-events:auto}
+  .brand-svg{width:28px;height:28px;color:var(--accent);flex:none}
+  .brand-word{font-size:18px;font-weight:800;letter-spacing:.16em;line-height:1}
+  .brand-sub{
+    margin-left:4px;padding-left:12px;border-left:1px solid var(--line);
+    font-family:var(--mono);font-size:9px;letter-spacing:.24em;color:var(--text-2);
+  }
+  .tools{display:flex;align-items:center;gap:12px;pointer-events:auto}
+  .icon-btn{
+    width:38px;height:38px;display:grid;place-items:center;flex:none;
+    border:1px solid var(--line);border-radius:50%;
+    background:var(--surface);color:var(--text);cursor:pointer;
+    transition:transform .2s ease,border-color .2s ease,background .2s ease,color .2s ease;
+  }
+  .icon-btn:hover{transform:translateY(-1px);border-color:var(--accent);color:var(--accent-ink)}
+  .skip{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:9px 18px;border:1px solid var(--line);border-radius:999px;
+    background:var(--surface);text-decoration:none;
+    font-size:13px;font-weight:600;letter-spacing:.02em;
+    transition:transform .2s ease,border-color .2s ease,color .2s ease;
+  }
+  .skip:hover{transform:translateY(-1px);border-color:var(--accent);color:var(--accent-ink)}
+  .skip .arrow{transition:transform .2s ease}
+  .skip:hover .arrow{transform:translateX(3px)}
+
+  /* ---------- deck / slides ---------- */
+  main#deck{position:fixed;inset:0;z-index:10}
+  .slide{
+    position:absolute;inset:0;z-index:0;
+    overflow-y:auto;overflow-x:hidden;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    opacity:0;visibility:hidden;pointer-events:none;
+    transform:translate3d(var(--enter-x,56px),0,0);
+    transition:none;
+    scrollbar-width:thin;
+    scrollbar-color:var(--line) transparent;
+  }
+  .slide::-webkit-scrollbar{width:8px}
+  .slide::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+  .slide.is-active{
+    z-index:2;opacity:1;visibility:visible;pointer-events:auto;
+    transform:translate3d(0,0,0);
+    transition:opacity .45s ease,transform .6s var(--ease);
+  }
+  .slide.is-leaving{
+    z-index:1;opacity:0;visibility:visible;pointer-events:none;
+    transform:translate3d(var(--leave-x,-56px),0,0);
+    transition:opacity .4s ease,transform .55s cubic-bezier(.5,0,.9,.6);
+  }
+  .slide::after{
+    content:attr(data-edge);
+    position:absolute;right:clamp(26px,4vw,64px);top:50%;
+    transform:translateY(-50%);
+    writing-mode:vertical-rl;
+    font-family:var(--mono);font-size:9px;letter-spacing:.34em;
+    color:var(--text-2);opacity:.5;white-space:nowrap;pointer-events:none;
+  }
+  .slide-inner{
+    position:relative;
+    width:100%;max-width:1560px;min-height:100%;
+    margin:0 auto;
+    padding:clamp(96px,12vh,140px) clamp(28px,7vw,110px) clamp(88px,10vh,118px);
+    display:grid;
+    grid-template-columns:minmax(150px,.62fr) minmax(0,1.38fr);
+    gap:clamp(28px,5.5vw,90px);
+    align-items:center;
+  }
+
+  .numeral-wrap{display:flex;flex-direction:column;gap:20px;min-width:0}
+  .chapter{
+    margin:0;display:flex;align-items:center;gap:10px;
+    font-family:var(--mono);font-size:10px;letter-spacing:.22em;
+    color:var(--text-2);text-transform:uppercase;white-space:nowrap;
+  }
+  .chapter::before{content:"";width:26px;height:1px;background:var(--accent2);flex:none}
+  .chapter b{font-weight:500;color:var(--accent-ink)}
+  .numeral{
+    font-family:var(--mono);
+    font-size:clamp(118px,16.5vw,258px);
+    font-weight:800;line-height:.8;letter-spacing:-.08em;
+    color:transparent;
+    -webkit-text-stroke:1.5px var(--text-2);
+    opacity:.3;
+    margin-left:-6px;user-select:none;
+  }
+
+  .content{max-width:700px;min-width:0}
+  .slide-title{
+    margin:0 0 18px;
+    font-size:clamp(38px,5.4vw,76px);
+    font-weight:800;line-height:1.06;letter-spacing:-.035em;
+    text-wrap:balance;
+  }
+  .slide-title .hl{color:var(--accent-ink)}
+  .mono-word{font-family:var(--mono);font-size:.92em;letter-spacing:-.04em;color:var(--accent-ink)}
+  .quote{
+    color:var(--accent-ink);
+    font-weight:800;
+  }
+  .lead{
+    max-width:40em;margin:0 0 clamp(24px,4vh,38px);
+    font-size:clamp(16px,1.5vw,20px);line-height:1.75;
+    color:var(--text-2);
+  }
+  .points{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+  .points li{
+    display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;
+    align-items:baseline;
+    padding:clamp(11px,1.7vh,17px) 0;
+    border-bottom:1px solid var(--line);
+    font-size:clamp(15px,1.3vw,17.5px);line-height:1.5;
+  }
+  .points li p{margin:0;min-width:0}
+  .points b{font-weight:700;color:var(--text)}
+  .points .n{
+    font-family:var(--mono);font-size:10px;letter-spacing:.12em;
+    color:var(--accent2);padding-top:2px;
+  }
+
+  /* ---------- cover ---------- */
+  .slide--cover .slide-inner{display:flex;align-items:center}
+  .cover-body{position:relative;z-index:2;max-width:940px;min-width:0}
+  .cover-watermark{
+    position:absolute;right:clamp(20px,4vw,72px);bottom:clamp(92px,13vh,136px);
+    z-index:1;
+    font-size:clamp(240px,36vw,520px);font-weight:800;line-height:1;
+    letter-spacing:-.08em;color:transparent;
+    -webkit-text-stroke:1.4px var(--line);
+    opacity:.8;user-select:none;pointer-events:none;
+  }
+  .cover-brand{display:flex;align-items:center;gap:14px;margin-bottom:clamp(26px,4vh,38px)}
+  .cover-brand svg{width:46px;height:46px;color:var(--accent);flex:none}
+  .cover-brand .word{font-size:clamp(24px,2.4vw,30px);font-weight:800;letter-spacing:.18em;line-height:1}
+  .eyebrow{
+    margin:0 0 22px;display:flex;align-items:center;gap:12px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.24em;
+    color:var(--text-2);text-transform:uppercase;
+  }
+  .eyebrow::before{content:"";width:36px;height:1px;background:var(--accent2);flex:none}
+  .cover-title{
+    margin:0 0 24px;
+    font-size:clamp(52px,8.6vw,116px);
+    font-weight:800;line-height:1.02;letter-spacing:-.05em;
+    text-wrap:balance;
+  }
+  .cover-title .accent{color:var(--accent-ink)}
+  .cover-sub{
+    max-width:36em;margin:0 0 clamp(30px,4.5vh,42px);
+    font-size:clamp(16px,1.65vw,21px);line-height:1.8;color:var(--text-2);
+  }
+  .cover-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+  .cover-meta{
+    display:flex;flex-wrap:wrap;gap:18px;margin-top:clamp(32px,5vh,50px);
+    font-family:var(--mono);font-size:10px;letter-spacing:.14em;
+    color:var(--text-2);text-transform:uppercase;
+  }
+  .cover-meta span + span{padding-left:18px;border-left:1px solid var(--line)}
+
+  /* ---------- buttons ---------- */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:10px;
+    min-height:52px;padding:0 26px;
+    border:1px solid transparent;border-radius:999px;
+    font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;
+    white-space:nowrap;
+    transition:transform .2s ease,background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease;
+  }
+  .btn .arrow{font-size:1.05em;transition:transform .2s ease}
+  .btn:hover .arrow{transform:translateX(3px)}
+  .btn-primary{
+    background:var(--accent);color:#fff;
+    box-shadow:0 12px 26px -14px rgba(24,138,90,.55);
+  }
+  html[data-theme="dark"] .btn-primary{color:#08231a;box-shadow:0 12px 30px -16px rgba(62,207,142,.5)}
+  .btn-primary:hover{background:var(--accent-ink);transform:translateY(-2px)}
+  html[data-theme="dark"] .btn-primary:hover{color:#08231a}
+  .btn-ghost{border-color:var(--line);background:transparent;color:var(--text)}
+  .btn-ghost:hover{border-color:var(--accent);background:var(--surface);color:var(--accent-ink);transform:translateY(-2px)}
+  .btn:active{transform:translateY(0)}
+
+  /* ---------- FAQ ---------- */
+  .faq-inner{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+  .faq-left{max-width:560px;min-width:0}
+  .faq-left .numeral{font-size:clamp(96px,13vw,200px)}
+  .faq-title{font-size:clamp(38px,5vw,70px);margin-bottom:16px}
+  .faq-left .lead{margin-bottom:0}
+  .faq-right{max-width:680px;min-width:0}
+  .faq-list{border-top:1px solid var(--line)}
+  .faq-item{border-bottom:1px solid var(--line)}
+  .faq-item summary{
+    list-style:none;cursor:pointer;
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
+    padding:clamp(14px,2.1vh,19px) 0;
+    font-size:clamp(15px,1.3vw,17px);font-weight:600;line-height:1.5;
+    transition:color .2s ease;
+  }
+  .faq-item summary::-webkit-details-marker{display:none}
+  .faq-item summary:hover{color:var(--accent-ink)}
+  .faq-item[open] summary{color:var(--accent-ink)}
+  .plus{position:relative;width:14px;height:14px;flex:none}
+  .plus::before,.plus::after{
+    content:"";position:absolute;background:var(--text-2);border-radius:2px;
+    transition:transform .25s ease,opacity .25s ease,background .2s ease;
+  }
+  .plus::before{left:0;top:6.25px;width:14px;height:1.5px}
+  .plus::after{left:6.25px;top:0;width:1.5px;height:14px}
+  .faq-item[open] .plus::before{background:var(--accent)}
+  .faq-item[open] .plus::after{transform:rotate(90deg);opacity:0}
+  .faq-item p{
+    margin:0 0 18px;padding-right:34px;
+    font-size:14.5px;line-height:1.75;color:var(--text-2);
+  }
+  .faq-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:clamp(20px,3.6vh,32px)}
+
+  /* ---------- rail / pager ---------- */
+  .rail{
+    position:fixed;left:clamp(15px,2.4vw,34px);top:50%;z-index:60;
+    transform:translateY(-50%);
+    display:flex;flex-direction:column;gap:2px;padding:10px 0;
+  }
+  .rail::before{
+    content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;
+    background:var(--line);transform:translateX(-50%);z-index:-1;
+  }
+  .rail-btn{
+    width:34px;height:22px;padding:0;border:0;background:none;
+    display:grid;place-items:center;cursor:pointer;
+  }
+  .rail-btn span{
+    display:block;width:6px;height:6px;border-radius:99px;
+    background:var(--text-2);opacity:.32;
+    transition:height .25s ease,width .25s ease,background .25s ease,opacity .25s ease;
+  }
+  .rail-btn:hover span{opacity:.7}
+  .rail-btn.is-active span{height:20px;background:var(--accent);opacity:1}
+  .pager{
+    position:fixed;right:clamp(20px,4.4vw,64px);bottom:clamp(18px,4vh,44px);
+    z-index:60;
+    display:flex;flex-direction:column;align-items:flex-end;gap:14px;
+  }
+  .pager-arrows{display:flex;gap:8px}
+  .pager-btn{
+    width:42px;height:42px;display:grid;place-items:center;
+    border:1px solid var(--line);border-radius:50%;
+    background:var(--surface);color:var(--text);cursor:pointer;
+    font-size:16px;line-height:1;
+    transition:transform .2s ease,border-color .2s ease,color .2s ease,opacity .2s ease;
+  }
+  .pager-btn:hover:not(:disabled){transform:translateY(-1px);border-color:var(--accent);color:var(--accent-ink)}
+  .pager-btn:disabled{opacity:.3;cursor:default}
+  .counter{
+    margin:0;display:flex;align-items:baseline;gap:7px;
+    font-family:var(--mono);font-size:12px;letter-spacing:.1em;
+    color:var(--text-2);
+  }
+  #curNum{font-size:22px;font-weight:600;letter-spacing:.02em;color:var(--text)}
+  .counter-sep{color:var(--accent2)}
+
+  /* ---------- motion ---------- */
+  @keyframes riseIn{
+    from{opacity:0;transform:translate3d(0,16px,0)}
+    to{opacity:1;transform:none}
+  }
+  .slide.is-active .cover-body > *,
+  .slide.is-active .content > *{
+    animation:riseIn .68s var(--ease) both;
+  }
+  .slide.is-active .numeral-wrap{animation:riseIn .6s var(--ease) both}
+  .slide.is-active .faq-right{animation:riseIn .68s var(--ease) .14s both}
+  .slide.is-active .cover-body > *:nth-child(1),
+  .slide.is-active .content > *:nth-child(1){animation-delay:.06s}
+  .slide.is-active .cover-body > *:nth-child(2),
+  .slide.is-active .content > *:nth-child(2){animation-delay:.12s}
+  .slide.is-active .cover-body > *:nth-child(3),
+  .slide.is-active .content > *:nth-child(3){animation-delay:.18s}
+  .slide.is-active .cover-body > *:nth-child(4),
+  .slide.is-active .content > *:nth-child(4){animation-delay:.24s}
+  .slide.is-active .cover-body > *:nth-child(5){animation-delay:.3s}
+  .slide.is-active .cover-body > *:nth-child(6){animation-delay:.36s}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:1180px){
+    .slide::after{display:none}
+  }
+  @media (max-width:900px){
+    .slide-inner{
+      grid-template-columns:1fr;
+      gap:18px;
+      align-content:center;
+      padding-top:clamp(88px,11vh,112px);
+      padding-bottom:clamp(88px,10vh,110px);
+    }
+    .numeral-wrap{flex-direction:row;align-items:center;gap:16px}
+    .numeral{order:-1;font-size:clamp(64px,11vw,94px);-webkit-text-stroke-width:1.2px;margin-left:0}
+    .chapter{white-space:normal}
+    .cover-watermark{opacity:.55;right:-2vw}
+    .faq-inner{grid-template-columns:1fr;gap:28px;align-content:center}
+    .faq-left{max-width:none}
+    .faq-left .numeral{font-size:clamp(64px,11vw,94px)}
+    .faq-title{font-size:clamp(34px,6vw,48px);margin-bottom:12px}
+    .faq-left .lead{max-width:36em}
+    .faq-right{max-width:none}
+  }
+  @media (max-width:860px){
+    .brand-sub{display:none}
+  }
+  @media (max-width:720px){
+    .topbar{padding:14px 18px;gap:10px}
+    .brand{gap:8px}
+    .brand-svg{width:24px;height:24px}
+    .brand-word{font-size:16px;letter-spacing:.12em}
+    .tools{gap:8px}
+    .icon-btn{width:34px;height:34px}
+    .skip{padding:7px 13px;font-size:12px}
+    .slide::after{display:none}
+    .slide-inner{
+      padding:76px 20px 104px;
+      align-content:start;
+    }
+    .numeral-wrap{gap:12px}
+    .numeral{font-size:clamp(52px,15vw,76px)}
+    .chapter{font-size:9px;letter-spacing:.16em}
+    .chapter::before{width:18px}
+    .content{max-width:none}
+    .slide-title{font-size:clamp(30px,8.6vw,42px);line-height:1.12;margin-bottom:12px;letter-spacing:-.03em}
+    .lead{font-size:15px;line-height:1.7;margin-bottom:20px}
+    .points li{
+      grid-template-columns:28px minmax(0,1fr);gap:8px;
+      padding:10px 0;font-size:14.5px;line-height:1.55;
+    }
+    .points .n{font-size:9px}
+    .slide--cover .slide-inner{padding:88px 22px 110px;align-items:center}
+    .cover-body{max-width:none}
+    .cover-watermark{display:none}
+    .cover-brand{gap:10px;margin-bottom:20px}
+    .cover-brand svg{width:38px;height:38px}
+    .cover-brand .word{font-size:24px}
+    .eyebrow{font-size:9.5px;letter-spacing:.18em;margin-bottom:16px}
+    .eyebrow::before{width:24px}
+    .cover-title{font-size:clamp(43px,12.5vw,64px);line-height:1.05;margin-bottom:18px}
+    .cover-sub{font-size:15px;line-height:1.75;margin-bottom:26px}
+    .cover-actions{flex-direction:column;align-items:stretch;gap:10px}
+    .btn{min-height:50px;padding:0 20px;font-size:14.5px}
+    .cover-meta{margin-top:28px;gap:12px;font-size:9px;letter-spacing:.1em}
+    .cover-meta span + span{padding-left:12px}
+    .faq-inner{padding-top:78px;gap:22px;align-content:start}
+    .faq-item summary{font-size:14.5px;padding:14px 0;gap:14px}
+    .faq-item p{font-size:13.5px;padding-right:0}
+    .faq-cta{margin-top:20px;flex-direction:column;align-items:stretch}
+    .faq-cta .btn{width:100%}
+    .rail{
+      left:16px;right:auto;top:auto;bottom:18px;transform:none;
+      flex-direction:row;gap:0;padding:0 0 0 0;
+    }
+    .rail::before{display:none}
+    .rail-btn{width:22px;height:36px}
+    .rail-btn span{width:5px;height:5px}
+    .rail-btn.is-active span{width:16px;height:5px}
+    .pager{
+      right:16px;bottom:16px;gap:0;flex-direction:row;align-items:center;
+    }
+    .pager-arrows{display:none}
+    #curNum{font-size:16px}
+    .counter{font-size:11px;background:var(--bg);padding-left:8px}
+    .progress{height:3px}
+  }
+  @media (max-width:380px){
+    .rail-btn{width:20px}
+    .cover-title{font-size:clamp(38px,11.5vw,50px)}
+    .points li{font-size:14px}
+  }
+  @media (max-height:780px) and (min-width:901px){
+    .slide-inner{padding-top:100px;padding-bottom:88px}
+    .slide-title{font-size:clamp(34px,4.4vw,60px)}
+    .numeral{font-size:clamp(96px,14vw,200px)}
+    .lead{margin-bottom:22px}
+    .points li{padding:9px 0}
+    .cover-title{font-size:clamp(48px,7vw,92px)}
+    .cover-brand{margin-bottom:22px}
+    .cover-meta{margin-top:30px}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .slide,
+    .slide.is-active,
+    .slide.is-leaving{transition:none}
+    .slide.is-active .cover-body > *,
+    .slide.is-active .content > *,
+    .slide.is-active .numeral-wrap,
+    .slide.is-active .faq-right{animation:none}
+    .progress span{transition:none}
+    .btn,.icon-btn,.skip,.pager-btn,.rail-btn span,.plus::before,.plus::after{transition:none}
+  }
+</style>
+</head>
+<body>
+<svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <symbol id="brand-mark" viewBox="0 0 40 40">
+    <path d="M7 10.2C7 7.9 8.9 6 11.2 6H23l10 10v13.8c0 2.3-1.9 4.2-4.2 4.2H11.2C8.9 34 7 32.1 7 29.8V10.2Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+    <path d="M23 6v7.8c0 1.8 1.4 3.2 3.2 3.2H33" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+    <path d="M13.5 27.5c0-4.4 3.6-8 8-8 0 4.4-3.6 8-8 8Z" fill="currentColor" opacity=".16"/>
+    <path d="M13.5 27.5c2.2-1.4 4.8-3.9 5.6-7.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="icon-sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4"/>
+    <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>
+  </symbol>
+  <symbol id="icon-moon" viewBox="0 0 24 24">
+    <path d="M20.5 14.6A8.7 8.7 0 0 1 9.4 3.5 8.7 8.7 0 1 0 20.5 14.6Z"/>
+  </symbol>
+</svg>
+
+<div class="progress" id="progress" role="progressbar" aria-label="导览进度" aria-valuemin="1" aria-valuemax="9" aria-valuenow="1">
+  <span id="progressFill"></span>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-svg" aria-hidden="true"><use href="#brand-mark"></use></svg>
+    <span class="brand-word">拾集</span>
+    <span class="brand-sub">CAMPUS LOOP</span>
+  </div>
+  <div class="tools">
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深浅色，当前浅色" aria-pressed="false" title="切换到深色">
+      <svg class="icon icon-moon" aria-hidden="true"><use href="#icon-moon"></use></svg>
+      <svg class="icon icon-sun" aria-hidden="true"><use href="#icon-sun"></use></svg>
+    </button>
+    <a class="skip" href="/">跳过 <span class="arrow" aria-hidden="true">→</span></a>
+  </div>
+</header>
+
+<main id="deck">
+  <!-- 01 cover -->
+  <section class="slide slide--cover is-active" data-edge="CAMPUS LOOP · 校园二手集市" aria-label="封面：拾集，让闲置，再遇见。">
+    <div class="slide-inner">
+      <span class="cover-watermark" aria-hidden="true">拾</span>
+      <div class="cover-body">
+        <div class="cover-brand">
+          <svg aria-hidden="true"><use href="#brand-mark"></use></svg>
+          <span class="word">拾集</span>
+        </div>
+        <p class="eyebrow">校园二手集市 / CAMPUS LOOP</p>
+        <h1 class="cover-title">让闲置，<br><span class="accent">再遇见。</span></h1>
+        <p class="cover-sub">校园里最轻的二手集市。<br>把宿舍角落落灰的东西，交给下一个正需要它的人。</p>
+        <div class="cover-actions">
+          <a class="btn btn-primary" href="/">进入集市 <span class="arrow" aria-hidden="true">→</span></a>
+          <button class="btn btn-ghost" type="button" data-next>了解流程 <span class="arrow" aria-hidden="true">↓</span></button>
+        </div>
+        <div class="cover-meta">
+          <span>9 屏导览</span>
+          <span>← → / 滚轮 / 滑动</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 register -->
+  <section class="slide" data-edge="01 / IDENTITY" aria-labelledby="title-2" aria-hidden="true" inert>
+    <div class="slide-inner">
+      <div class="numeral-wrap">
+        <p class="chapter"><span>CHAPTER</span> <b>01</b> 注册 / IDENTITY</p>
+        <div class="numeral" aria-hidden="true">01</div>
+      </div>
+      <div class="content">
+        <h2 class="slide-title" id="title-2">先有个<br><span class="hl">身份</span>。</h2>
+        <p class="lead">一分钟注册，之后一直是你。同学在集市里认得出你，交易也更有底。</p>
+        <ul class="points">
+          <li><span class="n">01</span><p><b>真实姓名 + 用户名</b>，同学一眼认出你</p></li>
+          <li><span class="n">02</span><p><b>两次输入密码</b>，避免手滑</p></li>
+          <li><span class="n">03</span><p><b>班级写清楚</b>，同校交易更放心</p></li>
+          <li><span class="n">04</span><p><b>登录一次</b>，之后保持登录</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 publish -->
+  <section class="slide" data-edge="02 / LISTING" aria-labelledby="title-3" aria-hidden="true" inert>
+    <div class="slide-inner">
+      <div class="numeral-wrap">
+        <p class="chapter"><span>CHAPTER</span> <b>02</b> 发布 / LISTING</p>
+        <div class="numeral" aria-hidden="true">02</div>
+      </div>
+      <div class="content">
+        <h2 class="slide-title" id="title-3">拍一张，<br><span class="mono-word">AI</span> 替你写。</h2>
+        <p class="lead">拍一张照片，AI 先把描述写好，你只管确认。</p>
+        <ul class="points">
+          <li><span class="n">01</span><p><b>拍照上架</b>，AI 读懂图片自动写描述</p></li>
+          <li><span class="n">02</span><p><b>新旧程度滑杆</b>，从 5 到 10 档</p></li>
+          <li><span class="n">03</span><p><b>填数量和价格</b>，库存自己定</p></li>
+          <li><span class="n">04</span><p><b>确认上架</b>，等它被遇见</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 browse -->
+  <section class="slide" data-edge="03 / BROWSE" aria-labelledby="title-4" aria-hidden="true" inert>
+    <div class="slide-inner">
+      <div class="numeral-wrap">
+        <p class="chapter"><span>CHAPTER</span> <b>03</b> 浏览 / BROWSE</p>
+        <div class="numeral" aria-hidden="true">03</div>
+      </div>
+      <div class="content">
+        <h2 class="slide-title" id="title-4">慢慢逛，<br><span class="hl">总能遇见</span>。</h2>
+        <p class="lead">一屏瀑布流，把整个校园的闲置摊开。</p>
+        <ul class="points">
+          <li><span class="n">01</span><p><b>商品卡片瀑布流</b>，价格与新旧一眼看到</p></li>
+          <li><span class="n">02</span><p><b>搜索</b>商品名，也能搜卖家名</p></li>
+          <li><span class="n">03</span><p><b>8 个类别</b>，从教材到乐器</p></li>
+          <li><span class="n">04</span><p>按<b>时间 / 价格 / 信誉度</b>筛选</p></li>
+          <li><span class="n">05</span><p><b>手机横屏</b>也能用</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 request -->
+  <section class="slide" data-edge="04 / REQUEST" aria-labelledby="title-5" aria-hidden="true" inert>
+    <div class="slide-inner">
+      <div class="numeral-wrap">
+        <p class="chapter"><span>CHAPTER</span> <b>04</b> 申请 / REQUEST</p>
+        <div class="numeral" aria-hidden="true">04</div>
+      </div>
+      <div class="content">
+        <h2 class="slide-title" id="title-5">想要，<br>就<span class="hl">滑一下</span>。</h2>
+        <p class="lead">不抢不吵，一次申请只占一个名额。</p>
+        <ul class="points">
+          <li><span class="n">01</span><p>进入详情，<b>选数量、写一句备注</b></p></li>
+          <li><span class="n">02</span><p><b>滑动确认</b>，提交申请</p></li>
+          <li><span class="n">03</span><p><b>库存不足</b>会当场提示</p></li>
+          <li><span class="n">04</span><p>等卖家点头，再约<b>交接</b></p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 approve -->
+  <section class="slide" data-edge="05 / APPROVE" aria-labelledby="title-6" aria-hidden="true" inert>
+    <div class="slide-inner">
+      <div class="numeral-wrap">
+        <p class="chapter"><span>CHAPTER</span> <b>05</b> 审批 / APPROVE</p>
+        <div class="numeral" aria-hidden="true">05</div>
+      </div>
+      <div class="content">
+        <h2 class="slide-title" id="title-6">在<span class="quote">「我的生意」</span><br>里点头。</h2>
+        <p class="lead">待审申请排在最前，卖与不卖都干脆。</p>
+        <ul class="points">
+          <li><span class="n">01</span><p>打开「我的生意」，<b>待审申请优先显示</b></p></li>
+          <li><span class="n">02</span><p><b>滑动确认</b>，同意或拒绝</p></li>
+          <li><span class="n">03</span><p>同意后<b>自动扣库存</b></p></li>
+          <li><span class="n">04</span><p><b>卖光自动下架</b>，不用手动收摊</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 after deal -->
+  <section class="slide" data-edge="06 / AFTER" aria-labelledby="title-7" aria-hidden="true" inert>
+    <div class="slide-inner">
+      <div class="numeral-wrap">
+        <p class="chapter"><span>CHAPTER</span> <b>06</b> 成交之后 / AFTER</p>
+        <div class="numeral" aria-hidden="true">06</div>
+      </div>
+      <div class="content">
+        <h2 class="slide-title" id="title-7">一次成交，<br><span class="hl">一段关系</span>。</h2>
+        <p class="lead">交易结束，关系才刚开始。</p>
+        <ul class="points">
+          <li><span class="n">01</span><p>和卖家<b>私信聊天</b>，约时间地点</p></li>
+          <li><span class="n">02</span><p>成交后<b>互相评分</b></p></li>
+          <li><span class="n">03</span><p>信誉度累计，主页有<b>排行榜</b></p></li>
+          <li><span class="n">04</span><p>靠谱的人，会被更多人看见</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08 small features -->
+  <section class="slide" data-edge="07 / DETAILS" aria-labelledby="title-8" aria-hidden="true" inert>
+    <div class="slide-inner">
+      <div class="numeral-wrap">
+        <p class="chapter"><span>CHAPTER</span> <b>07</b> 小功能 / DETAILS</p>
+        <div class="numeral" aria-hidden="true">07</div>
+      </div>
+      <div class="content">
+        <h2 class="slide-title" id="title-8">不大的地方，<br>刚好<span class="hl">够用</span>。</h2>
+        <p class="lead">一些顺手的小开关，不打扰。</p>
+        <ul class="points">
+          <li><span class="n">01</span><p><b>深浅色切换</b>，夜里也舒服</p></li>
+          <li><span class="n">02</span><p><b>字号调节</b>，远近都看得清</p></li>
+          <li><span class="n">03</span><p><b>收藏</b>，把想留的先放一边</p></li>
+          <li><span class="n">04</span><p><b>右上角红点通知</b>，不错过申请</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 faq + cta -->
+  <section class="slide" data-edge="08 / FAQ" aria-labelledby="title-9" aria-hidden="true" inert>
+    <div class="slide-inner faq-inner">
+      <div class="faq-left">
+        <div class="numeral-wrap">
+          <p class="chapter"><span>CHAPTER</span> <b>08</b> 问答 / FAQ</p>
+          <div class="numeral" aria-hidden="true">08</div>
+        </div>
+        <h2 class="slide-title faq-title" id="title-9">还有几个<br>问题。</h2>
+        <p class="lead">关于改价、拒绝、信誉度和 AI 描述，先答在这里。</p>
+      </div>
+      <div class="faq-right">
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary><span>如何修改价格？</span><span class="plus" aria-hidden="true"></span></summary>
+            <p>进入「我的生意」，打开商品详情就能改；已下架的商品在重新上架前也可以改。</p>
+          </details>
+          <details class="faq-item">
+            <summary><span>申请被拒绝怎么办？</span><span class="plus" aria-hidden="true"></span></summary>
+            <p>去逛逛别的就好；也可以私信卖家问一句，或者等下一次补货。</p>
+          </details>
+          <details class="faq-item">
+            <summary><span>信誉度怎么涨？</span><span class="plus" aria-hidden="true"></span></summary>
+            <p>每次成交后互相评分，按时赴约、描述相符、沟通顺畅都会累计。</p>
+          </details>
+          <details class="faq-item">
+            <summary><span>AI 写的描述能改吗？</span><span class="plus" aria-hidden="true"></span></summary>
+            <p>能。发布前可以改，发布后也能随时编辑，AI 只是起点。</p>
+          </details>
+        </div>
+        <div class="faq-cta">
+          <a class="btn btn-primary" href="/">开始使用 <span class="arrow" aria-hidden="true">→</span></a>
+          <button class="btn btn-ghost" type="button" data-goto="0">回到封面 <span aria-hidden="true">↑</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="rail" aria-label="幻灯片导航">
+  <button class="rail-btn is-active" type="button" data-goto="0" aria-label="第 1 屏：封面" aria-current="true" title="封面"><span></span></button>
+  <button class="rail-btn" type="button" data-goto="1" aria-label="第 2 屏：注册" title="注册"><span></span></button>
+  <button class="rail-btn" type="button" data-goto="2" aria-label="第 3 屏：发布" title="发布"><span></span></button>
+  <button class="rail-btn" type="button" data-goto="3" aria-label="第 4 屏：逛集市" title="逛集市"><span></span></button>
+  <button class="rail-btn" type="button" data-goto="4" aria-label="第 5 屏：申请" title="申请"><span></span></button>
+  <button class="rail-btn" type="button" data-goto="5" aria-label="第 6 屏：审批" title="审批"><span></span></button>
+  <button class="rail-btn" type="button" data-goto="6" aria-label="第 7 屏：成交之后" title="成交之后"><span></span></button>
+  <button class="rail-btn" type="button" data-goto="7" aria-label="第 8 屏：小功能" title="小功能"><span></span></button>
+  <button class="rail-btn" type="button" data-goto="8" aria-label="第 9 屏：问答与开始使用" title="问答"><span></span></button>
+</nav>
+
+<div class="pager">
+  <div class="pager-arrows">
+    <button class="pager-btn" id="prevBtn" type="button" aria-label="上一屏" title="上一屏">←</button>
+    <button class="pager-btn" id="nextBtn" type="button" aria-label="下一屏" title="下一屏">→</button>
+  </div>
+  <p class="counter" aria-hidden="true"><span id="curNum">01</span><span class="counter-sep">/</span><span id="totalNum">09</span></p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  if (!slides.length) return;
+
+  var railButtons = Array.prototype.slice.call(document.querySelectorAll('.rail-btn'));
+  var progress = document.getElementById('progress');
+  var progressFill = document.getElementById('progressFill');
+  var curNum = document.getElementById('curNum');
+  var totalNum = document.getElementById('totalNum');
+  var prevBtn = document.getElementById('prevBtn');
+  var nextBtn = document.getElementById('nextBtn');
+  var themeBtn = document.getElementById('themeBtn');
+  var metaTheme = document.getElementById('themeColor');
+  var total = slides.length;
+  var index = 0;
+  var animating = false;
+  var animTimer = 0;
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : { matches: false };
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function updateUI() {
+    if (curNum) curNum.textContent = pad(index + 1);
+    if (totalNum) totalNum.textContent = pad(total);
+    if (progressFill) {
+      progressFill.style.width = (total > 1 ? (index / (total - 1)) * 100 : 100) + '%';
+    }
+    if (progress) progress.setAttribute('aria-valuenow', String(index + 1));
+
+    railButtons.forEach(function (btn, i) {
+      var active = i === index;
+      btn.classList.toggle('is-active', active);
+      if (active) btn.setAttribute('aria-current', 'true');
+      else btn.removeAttribute('aria-current');
+    });
+
+    if (prevBtn) prevBtn.disabled = index === 0;
+    if (nextBtn) nextBtn.disabled = index === total - 1;
+  }
+
+  function showSlide(i) {
+    slides.forEach(function (slide, n) {
+      var active = n === i;
+      slide.classList.toggle('is-active', active);
+      slide.classList.remove('is-leaving');
+      if (active) {
+        slide.removeAttribute('aria-hidden');
+        slide.inert = false;
+      } else {
+        slide.setAttribute('aria-hidden', 'true');
+        slide.inert = true;
+      }
+    });
+    index = i;
+    updateUI();
+  }
+
+  function navigate(target) {
+    if (!isFinite(target)) return;
+    target = Math.max(0, Math.min(total - 1, Math.round(target)));
+    if (target === index || animating) return;
+
+    var from = slides[index];
+    var to = slides[target];
+    var forward = target > index;
+    var step = reduceMotion.matches ? 0 : 56;
+
+    to.style.setProperty('--enter-x', (forward ? step : -step) + 'px');
+    from.style.setProperty('--leave-x', (forward ? -step : step) + 'px');
+
+    slides.forEach(function (slide) {
+      if (slide !== from && slide !== to) {
+        slide.classList.remove('is-active', 'is-leaving');
+        slide.setAttribute('aria-hidden', 'true');
+        slide.inert = true;
+      }
+    });
+
+    to.classList.remove('is-leaving');
+    to.classList.add('is-active');
+    to.removeAttribute('aria-hidden');
+    to.inert = false;
+
+    from.classList.add('is-leaving');
+    from.setAttribute('aria-hidden', 'true');
+    from.inert = true;
+
+    index = target;
+    updateUI();
+
+    animating = true;
+    window.clearTimeout(animTimer);
+    animTimer = window.setTimeout(function () {
+      from.classList.remove('is-active', 'is-leaving');
+      animating = false;
+    }, reduceMotion.matches ? 80 : 640);
+  }
+
+  /* dots, back-to-top and "了解流程" */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-goto]'), function (el) {
+    el.addEventListener('click', function () {
+      var n = parseInt(el.getAttribute('data-goto'), 10);
+      if (!isNaN(n)) navigate(n);
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-next]'), function (el) {
+    el.addEventListener('click', function () {
+      navigate(index + 1);
+    });
+  });
+  if (prevBtn) prevBtn.addEventListener('click', function () { navigate(index - 1); });
+  if (nextBtn) nextBtn.addEventListener('click', function () { navigate(index + 1); });
+
+  /* keyboard */
+  window.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    var target = e.target;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ''))) return;
+
+    var key = e.key;
+    if ((key === ' ' || key === 'Enter') && target && target.closest &&
+        target.closest('a, button, summary, details')) {
+      return;
+    }
+
+    var handled = true;
+    if (key === 'ArrowRight' || key === 'ArrowDown' || key === 'PageDown' || key === ' ') {
+      navigate(index + 1);
+    } else if (key === 'ArrowLeft' || key === 'ArrowUp' || key === 'PageUp') {
+      navigate(index - 1);
+    } else if (key === 'Home') {
+      navigate(0);
+    } else if (key === 'End') {
+      navigate(total - 1);
+    } else {
+      handled = false;
+    }
+    if (handled) e.preventDefault();
+  });
+
+  /* wheel: one navigation per gesture, throttled */
+  var wheelAccum = 0;
+  var lastWheelAt = -1000;
+  var lastNavAt = -1000;
+  var wheelArmed = true;
+  var WHEEL_GAP = 450;
+  var WHEEL_COOLDOWN = 900;
+
+  window.addEventListener('wheel', function (e) {
+    if (e.ctrlKey) return;
+    var active = slides[index];
+    var canScroll = active.scrollHeight > active.clientHeight + 2;
+
+    if (canScroll) {
+      var atTop = active.scrollTop <= 1;
+      var atBottom = active.scrollTop + active.clientHeight >= active.scrollHeight - 2;
+      if ((e.deltaY > 0 && !atBottom) || (e.deltaY < 0 && !atTop)) {
+        return;
+      }
+    }
+
+    e.preventDefault();
+
+    var now = performance.now();
+    if (now - lastNavAt < WHEEL_COOLDOWN) {
+      lastWheelAt = now;
+      return;
+    }
+
+    if (now - lastWheelAt > WHEEL_GAP) {
+      wheelAccum = 0;
+      wheelArmed = true;
+    }
+    lastWheelAt = now;
+
+    if (!wheelArmed) return;
+
+    var unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? active.clientHeight : 1);
+    var dy = e.deltaY * unit;
+    if (Math.abs(dy) < 1) return;
+
+    wheelAccum += dy;
+    if (Math.abs(wheelAccum) >= 56) {
+      var dir = wheelAccum > 0 ? 1 : -1;
+      wheelAccum = 0;
+      wheelArmed = false;
+      lastNavAt = now;
+      navigate(index + dir);
+    }
+  }, { passive: false });
+
+  /* touch swipe */
+  var touchX = 0;
+  var touchY = 0;
+  var touchT = 0;
+  var tracking = false;
+
+  window.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) return;
+    var t = e.touches[0];
+    touchX = t.clientX;
+    touchY = t.clientY;
+    touchT = Date.now();
+    tracking = true;
+  }, { passive: true });
+
+  window.addEventListener('touchend', function (e) {
+    if (!tracking) return;
+    tracking = false;
+    var t = e.changedTouches[0];
+    if (!t) return;
+    var dx = t.clientX - touchX;
+    var dy = t.clientY - touchY;
+    if (Date.now() - touchT > 900) return;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    navigate(index + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  window.addEventListener('touchcancel', function () {
+    tracking = false;
+  }, { passive: true });
+
+  /* theme (shared key with the main site) */
+  var THEME_KEY = 'campus_theme';
+
+  function isDark() {
+    return document.documentElement.getAttribute('data-theme') === 'dark';
+  }
+
+  function syncThemeUI() {
+    var dark = isDark();
+    if (metaTheme) metaTheme.setAttribute('content', dark ? '#0f1412' : '#f7f5f0');
+    if (themeBtn) {
+      themeBtn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+      themeBtn.setAttribute('aria-label', dark ? '切换深浅色，当前深色' : '切换深浅色，当前浅色');
+      themeBtn.title = dark ? '切换到浅色' : '切换到深色';
+    }
+  }
+
+  function applyTheme(theme) {
+    if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    syncThemeUI();
+  }
+
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function () {
+      var next = isDark() ? 'light' : 'dark';
+      applyTheme(next);
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    });
+  }
+
+  window.addEventListener('storage', function (e) {
+    if (e.key !== THEME_KEY) return;
+    applyTheme(e.newValue === 'dark' ? 'dark' : 'light');
+  });
+
+  /* init */
+  showSlide(0);
+  syncThemeUI();
+})();
+</script>
+</body>
+</html>

@@ -1,8 +1,11 @@
-﻿node_modules
+node_modules
 .next
 .next-dev
 data/*.db
 data/*.db-*
+data/db.json
+data/store.db
+data/uploads/
 /uploads
 *.log
 *.tsbuildinfo

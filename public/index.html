@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f7f5f0" />
+<title>拾集 · 校园二手集市</title>
+<meta name="description" content="拾集——同校同学之间的二手交易集市。闲置再遇见，校内面交更安心。" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="/assets/app.css" />
+<script>
+  try {
+    var t = localStorage.getItem('campus_theme');
+    if (!t && window.matchMedia('(prefers-color-scheme: dark)').matches) t = 'dark';
+    if (t === 'dark') document.documentElement.dataset.theme = 'dark';
+    var fs = localStorage.getItem('campus_font');
+    if (fs === 's' || fs === 'l') document.documentElement.dataset.fs = fs;
+  } catch (e) {}
+</script>
+</head>
+<body>
+
+<!-- 图标精灵 -->
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 2 4 6v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6l-2-4H6zM4 6h16M16 10a4 4 0 0 1-8 0"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.5-6h15L21 9M3 9v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9M3 9h18M9 21v-6h6v6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1L12 21l7.7-7.6 1.1-1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.7 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H10a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V10a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-package" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4"/></symbol>
+</svg>
+
+<div class="liquid-layer" id="liquid" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="拾集首页">
+    <span class="brand-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z" />
+        <path d="M4 7.5 12 12l8-4.5M12 12v9" />
+      </svg>
+    </span>
+    <span class="brand-text">
+      <span class="brand-name">拾集</span>
+      <span class="brand-sub">Campus Loop</span>
+    </span>
+  </a>
+
+  <form class="search" id="searchForm" role="search">
+    <svg class="search-ico" aria-hidden="true"><use href="#i-search" /></svg>
+    <input id="searchInput" type="search" placeholder="搜商品、卖家名字，回车开始" autocomplete="off" aria-label="搜索商品或卖家" />
+    <button class="search-clear" id="searchClear" type="button" aria-label="清空搜索">×</button>
+  </form>
+
+  <div class="top-actions">
+    <button class="icon-btn hide-m" id="themeBtn" title="切换深浅色" aria-label="切换深浅色">
+      <svg class="ico"><use href="#i-moon" /></svg>
+    </button>
+    <button class="icon-btn hide-m" id="fontBtn" title="切换字号" aria-label="切换字号">
+      <svg class="ico"><use href="#i-type" /></svg>
+    </button>
+    <a class="icon-btn hide-m" href="/intro" title="使用指南" aria-label="使用指南">
+      <svg class="ico"><use href="#i-info" /></svg>
+    </a>
+    <button class="icon-btn" id="bellBtn" title="通知" aria-label="通知">
+      <svg class="ico"><use href="#i-bell" /></svg>
+      <span class="badge-dot" id="bellDot" hidden></span>
+    </button>
+    <div class="user-wrap" id="userWrap">
+      <button class="user-chip" id="userBtn">
+        <span class="avatar" id="userAvatar">?</span>
+        <span class="uname" id="userName">登录</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div>
+      <div class="nav-label">集市</div>
+      <nav class="nav-group" id="sideNav">
+        <a class="nav-link" href="#home" data-nav="home">
+          <svg class="ico"><use href="#i-home" /></svg><span>逛集市</span>
+        </a>
+        <a class="nav-link" href="#sell" data-nav="sell">
+          <svg class="ico"><use href="#i-plus" /></svg><span>发布闲置</span>
+        </a>
+      </nav>
+    </div>
+    <div>
+      <div class="nav-label">我的</div>
+      <nav class="nav-group">
+        <a class="nav-link" href="#orders" data-nav="orders">
+          <svg class="ico"><use href="#i-bag" /></svg><span>我的购买</span>
+          <span class="nav-count soft" data-count="orders" hidden></span>
+        </a>
+        <a class="nav-link" href="#applications" data-nav="applications">
+          <svg class="ico"><use href="#i-inbox" /></svg><span>我的申请</span>
+          <span class="nav-count" data-count="applications" hidden></span>
+        </a>
+        <a class="nav-link" href="#business" data-nav="business">
+          <svg class="ico"><use href="#i-store" /></svg><span>我的生意</span>
+          <span class="nav-count" data-count="business" hidden></span>
+        </a>
+        <a class="nav-link" href="#favorites" data-nav="favorites">
+          <svg class="ico"><use href="#i-heart" /></svg><span>我的收藏</span>
+          <span class="nav-count soft" data-count="favorites" hidden></span>
+        </a>
+      </nav>
+    </div>
+
+    <button class="side-card side-action" type="button" data-leaderboard>
+      <span class="side-action-ico"><svg class="ico"><use href="#i-star" /></svg></span>
+      <span class="side-action-text">
+        <b>信誉排行榜</b>
+        <small>成交互评 · 查看 TOP 8</small>
+      </span>
+      <svg class="ico side-action-arrow"><use href="#i-arrow-right" /></svg>
+    </button>
+
+    <div class="side-card" style="background:var(--accent-soft);border-color:transparent">
+      <h4 style="color:var(--accent-ink)">校内面交</h4>
+      <p style="font-size:.78rem;color:var(--accent-ink);line-height:1.65">
+        同校交易，当面验货再付款。遇到问题可以在私信里直接联系卖家。
+      </p>
+    </div>
+  </aside>
+
+  <main id="main" aria-live="polite">
+    <div class="grid" id="bootGrid" aria-hidden="true">
+      <div class="skel"></div><div class="skel"></div><div class="skel"></div>
+      <div class="skel"></div><div class="skel"></div><div class="skel"></div>
+    </div>
+  </main>
+</div>
+
+<nav class="bottom-nav" id="bottomNav" aria-label="主导航">
+  <a href="#home" data-nav="home"><svg class="ico"><use href="#i-home" /></svg><span>集市</span></a>
+  <a href="#applications" data-nav="applications"><svg class="ico"><use href="#i-inbox" /></svg><span>申请</span><span class="nav-count" data-count="applications" hidden></span></a>
+  <a href="#sell" data-nav="sell"><svg class="ico"><use href="#i-plus" /></svg><span>发布</span></a>
+  <a href="#business" data-nav="business"><svg class="ico"><use href="#i-store" /></svg><span>生意</span><span class="nav-count" data-count="business" hidden></span></a>
+  <a href="#orders" data-nav="orders"><svg class="ico"><use href="#i-bag" /></svg><span>购买</span><span class="nav-count" data-count="orders" hidden></span></a>
+</nav>
+
+<div class="mobile-tools" aria-label="小功能">
+  <button class="icon-btn" id="mThemeBtn" title="深浅色" aria-label="切换深浅色"><svg class="ico"><use href="#i-moon" /></svg></button>
+  <button class="icon-btn" id="mFontBtn" title="字号" aria-label="切换字号"><span class="font-ind" id="mFontInd">A</span></button>
+</div>
+
+<button class="totop" id="toTop" title="回到顶部" aria-label="回到顶部">
+  <svg class="ico"><use href="#i-arrow-up" /></svg>
+</button>
+
+<div class="toast-wrap" id="toastWrap" role="status" aria-live="polite"></div>
+
+<div class="drawer" id="noticeDrawer" aria-hidden="true">
+  <div class="drawer-head">
+    <h3>通知</h3>
+    <button class="icon-btn" id="noticeReadAll" title="全部已读" aria-label="全部已读"><svg class="ico"><use href="#i-check" /></svg></button>
+    <button class="icon-btn" data-close="noticeDrawer" aria-label="关闭"><svg class="ico"><use href="#i-x" /></svg></button>
+  </div>
+  <div class="drawer-body" id="noticeBody"><div class="empty"><p>暂无通知</p></div></div>
+</div>
+
+<div class="chat-drawer" id="chatDrawer" aria-hidden="true">
+  <div class="chat-head">
+    <span class="avatar" id="chatAvatar">?</span>
+    <div class="grow">
+      <b id="chatName">私信</b>
+      <span id="chatSub">与卖家沟通面交</span>
+    </div>
+    <button class="icon-btn" data-close="chatDrawer" aria-label="关闭"><svg class="ico"><use href="#i-x" /></svg></button>
+  </div>
+  <div class="chat-body" id="chatBody"></div>
+  <div class="chat-hint" id="chatHint">温馨提示：校内面交，当面验货再付款更稳妥。</div>
+  <form class="chat-input" id="chatForm">
+    <textarea id="chatInput" rows="1" placeholder="说点什么…（Enter 发送）" maxlength="500"></textarea>
+    <button class="btn btn-primary btn-sm" type="submit">发送</button>
+  </form>
+</div>
+
+<div id="modalRoot"></div>
+<div id="menuRoot"></div>
+
+<noscript>
+  <p style="padding:2rem;text-align:center">拾集需要开启 JavaScript 才能使用。</p>
+</noscript>
+
+<script src="/js/fx.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
