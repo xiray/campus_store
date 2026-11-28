@@ -226,29 +226,45 @@
     openModal(
       `<div class="modal-head">
         <div class="grow">
-          <h3 class="auth-brand"><span class="brand-mark" style="width:28px;height:28px;border-radius:9px">${icon('package')}</span>${authMode === 'login' ? '欢迎回到拾集' : '加入拾集'}</h3>
+          <h3 class="auth-brand"><span class="brand-mark" style="width:28px;height:28px;border-radius:9px">${icon('package')}</span><span id="authTitle">${authMode === 'login' ? '欢迎回到拾集' : '加入拾集'}</span></h3>
           <p id="authSub">${authMode === 'login' ? '登录后就能发布、申请和私信' : '只需要班级和姓名，同学之间更好找到彼此'}</p>
         </div>
         <button class="icon-btn" data-close-modal aria-label="关闭">${icon('x')}</button>
       </div>
       <div class="modal-body">
-        <div class="auth-tabs">
-          <button data-auth-tab="login" class="${authMode === 'login' ? 'active' : ''}">登录</button>
-          <button data-auth-tab="register" class="${authMode === 'register' ? 'active' : ''}">注册</button>
+        <div class="auth-tabs" role="tablist" aria-label="登录或注册">
+          <button type="button" role="tab" data-auth-tab="login" class="${authMode === 'login' ? 'active' : ''}" aria-selected="${authMode === 'login'}">登录</button>
+          <button type="button" role="tab" data-auth-tab="register" class="${authMode === 'register' ? 'active' : ''}" aria-selected="${authMode === 'register'}">注册</button>
         </div>
         <div class="auth-error" id="authError"></div>
         <div id="authFormWrap"></div>
       </div>`,
       { className: 'auth-modal' }
     );
+    // 顶部两个标签在 #authFormWrap 之外，需要单独绑定
+    $('#modalRoot').querySelectorAll('[data-auth-tab]').forEach((b) => {
+      b.onclick = () => switchAuth(b.dataset.authTab);
+    });
+    renderAuthForm();
+  }
+
+  function switchAuth(mode) {
+    authMode = mode === 'register' ? 'register' : 'login';
+    const err = $('#authError');
+    if (err) err.classList.remove('show');
     renderAuthForm();
   }
 
   function renderAuthForm() {
     const wrap = $('#authFormWrap');
     const sub = $('#authSub');
+    const title = $('#authTitle');
     if (!wrap) return;
-    $$('[data-auth-tab]').forEach((b) => b.classList.toggle('active', b.dataset.authTab === authMode));
+    if (title) title.textContent = authMode === 'login' ? '欢迎回到拾集' : '加入拾集';
+    $$('[data-auth-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.authTab === authMode);
+      if (b.getAttribute('role') === 'tab') b.setAttribute('aria-selected', b.dataset.authTab === authMode ? 'true' : 'false');
+    });
     if (sub) sub.textContent = authMode === 'login' ? '登录后就能发布、申请和私信' : '只需要班级和姓名，同学之间更好找到彼此';
     if (authMode === 'login') {
       wrap.innerHTML = `<form class="stack" id="loginForm" style="gap:.8rem">
@@ -326,12 +342,7 @@
       });
     }
     wrap.querySelectorAll('[data-auth-tab]').forEach((b) => {
-      b.onclick = () => {
-        authMode = b.dataset.authTab;
-        const err = $('#authError');
-        if (err) err.classList.remove('show');
-        renderAuthForm();
-      };
+      b.onclick = () => switchAuth(b.dataset.authTab);
     });
   }
 
