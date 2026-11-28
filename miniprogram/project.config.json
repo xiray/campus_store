@@ -1,0 +1,28 @@
+{
+  "description": "拾集 · 校园二手集市 · 微信小程序版",
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "compileHotReLoad": true,
+    "preloadBackgroundData": false,
+    "autoAudits": false,
+    "checkInvalidKey": true,
+    "checkSiteMap": true,
+    "uploadWithSourceMap": true,
+    "useMultiFrameRuntime": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "2.33.0",
+  "appid": "touristappid",
+  "projectname": "campus-store-miniprogram",
+  "condition": {},
+  "miniprogramRoot": "./",
+  "srcMiniprogramRoot": "./"
+}

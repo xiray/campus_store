@@ -1,0 +1,199 @@
+<view class="page detail-page {{isDark ? 'dark' : ''}}">
+  <view class="back-link" bindtap="back"><text class="back-arrow">‹</text> 返回集市</view>
+
+  <view wx:if="{{loading}}" class="wrap">
+    <view class="skel" style="height: 540rpx"></view>
+    <view class="skel skel-line" style="width: 40%; margin-top: 32rpx"></view>
+    <view class="skel skel-line" style="width: 90%; margin-top: 20rpx"></view>
+    <view class="skel skel-line" style="width: 70%; margin-top: 20rpx"></view>
+  </view>
+
+  <empty-state
+    wx:elif="{{error}}"
+    icon="!"
+    title="这件闲置不在了"
+    text="{{error}}"
+    action="回到集市"
+    bind:action="goHome"
+  />
+
+  <block wx:elif="{{item}}">
+    <view class="gallery">
+      <swiper
+        wx:if="{{item.images.length}}"
+        class="gallery-swiper"
+        circular="{{item.images.length > 1}}"
+        bindchange="onSwiperChange"
+      >
+        <swiper-item wx:for="{{item.images}}" wx:for-item="src" wx:key="*this">
+          <image class="gallery-img" src="{{src}}" mode="aspectFill" />
+        </swiper-item>
+      </swiper>
+      <view wx:else class="gallery-empty">
+        <text class="gallery-empty-text">{{item.category}}</text>
+        <text class="gallery-empty-sub">CAMPUS LOOP</text>
+      </view>
+      <view wx:if="{{item.images.length}}" class="gallery-count">{{activeImage + 1}} / {{item.images.length}}</view>
+      <view class="gallery-badge">{{item.condition}}/10 新</view>
+    </view>
+
+    <view class="wrap">
+      <view class="detail-card">
+        <view class="detail-top">
+          <view class="detail-price"><text class="cur">￥</text>{{item.priceText}}<text class="unit">/ 件</text></view>
+          <view class="fav-pill {{item.favorite ? 'on' : ''}}" hover-class="hover" bindtap="toggleFav">
+            {{item.favorite ? '♥ 已收藏' : '♡ 收藏'}}
+          </view>
+        </view>
+
+        <view class="detail-title">{{item.title}}</view>
+
+        <view class="detail-tags">
+          <text class="badge">{{item.category}}</text>
+          <text class="badge badge-warn">{{item.condition}}/10 新</text>
+          <text class="badge badge-plain">{{item.timeText}}发布</text>
+          <text wx:if="{{item.status === 'active'}}" class="badge badge-plain">库存 {{item.stock}}</text>
+          <text wx:else class="badge badge-danger">{{item.statusText || '已结束'}}</text>
+        </view>
+
+        <view class="detail-desc">{{item.description}}</view>
+
+        <view class="spec-grid">
+          <view class="spec">
+            <text class="spec-label">新旧程度</text>
+            <text class="spec-value">{{item.condition}} / 10</text>
+          </view>
+          <view class="spec">
+            <text class="spec-label">剩余库存</text>
+            <text class="spec-value">{{item.stock}} 件</text>
+          </view>
+          <view class="spec">
+            <text class="spec-label">收到申请</text>
+            <text class="spec-value">{{item.applyCount || 0}} 条</text>
+          </view>
+        </view>
+
+        <view class="seller-card">
+          <view class="avatar avatar-lg" style="background:{{item.sellerColor}}">{{item.sellerInitial}}</view>
+          <view class="seller-main">
+            <view class="seller-name">
+              {{item.sellerName}}
+              <text wx:if="{{item.seller.className}}" class="badge badge-plain seller-class">{{item.seller.className}}</text>
+            </view>
+            <view class="seller-meta">
+              <text class="stars">{{item.starsText}}</text>
+              <text>{{item.seller.reputation ? item.seller.reputation + ' 分' : '暂无评价'}}</text>
+              <text>· {{item.seller.repCount || 0}} 次评价</text>
+            </view>
+          </view>
+          <view wx:if="{{sellerCard}}" class="seller-listed">
+            <text class="seller-listed-num">{{sellerCard.listed}}</text>
+            <text class="seller-listed-label">在架</text>
+          </view>
+        </view>
+
+        <view wx:if="{{item.mine}}" class="own-note">
+          这是你发布的闲置{{item.pendingCount ? '，有 ' + item.pendingCount + ' 条申请等你处理' : ''}}。
+          <text class="own-link" bindtap="goBusiness">去我的生意 →</text>
+        </view>
+      </view>
+
+      <block wx:if="{{more.length}}">
+        <view class="section-head">
+          <view class="section-title"><text class="idx">TA</text>卖家的其他闲置</view>
+          <text class="sub">{{more.length}} 件</text>
+        </view>
+        <view class="grid">
+          <view wx:for="{{more}}" wx:key="id" class="grid-cell">
+            <item-card item="{{item}}" bind:favoritechange="onFavoriteChange" />
+          </view>
+        </view>
+      </block>
+
+      <view class="detail-hint">提交申请后不会立即扣库存，卖家同意后才会生成订单并扣减数量。校内面交，当面验货更稳妥。</view>
+      <view class="foot">
+        <text>拾集 · 校园二手</text>
+        <text class="spacer"></text>
+        <text class="mono">当面验货 · 再付款</text>
+      </view>
+    </view>
+
+    <view class="action-bar">
+      <view class="fav-action" bindtap="toggleFav">
+        <text class="fav-heart {{item.favorite ? 'on' : ''}}">{{item.favorite ? '♥' : '♡'}}</text>
+        <text class="fav-label">收藏</text>
+      </view>
+      <view wx:if="{{item.mine}}" class="btn btn-primary grow" hover-class="hover" bindtap="goBusiness">我的生意</view>
+      <view wx:elif="{{item.status !== 'active'}}" class="btn btn-primary grow disabled">已售罄</view>
+      <view wx:elif="{{item.appliedPending}}" class="btn btn-primary grow disabled">等待卖家回复</view>
+      <view
+        wx:elif="{{item.applied && item.applied.status === 'approved'}}"
+        class="btn btn-primary grow"
+        hover-class="hover"
+        bindtap="goOrders"
+      >卖家已同意 · 去我的购买</view>
+      <view wx:else class="btn btn-primary grow" hover-class="hover" bindtap="openApply">申请购买</view>
+    </view>
+  </block>
+
+  <view class="mask {{applyOpen ? 'show' : ''}}" bindtap="closeApply" catchtouchmove="noop"></view>
+  <view wx:if="{{item}}" class="sheet {{applyOpen ? 'show' : ''}}">
+    <view class="sheet-head">
+      <view class="grow">
+        <view class="sheet-title">申请购买</view>
+        <view class="sheet-sub">卖家同意后，库存会自动扣减</view>
+      </view>
+      <view class="sheet-close" bindtap="closeApply">×</view>
+    </view>
+
+    <view class="sheet-scroll">
+      <view class="doc apply-doc">
+        <view class="doc-media">
+          <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" />
+          <view wx:else class="apply-doc-fallback">{{item.category}}</view>
+        </view>
+        <view class="doc-main">
+          <view class="doc-title">{{item.title}}</view>
+          <view class="doc-meta"><text>￥{{item.priceText}} / 件</text><text>库存 {{item.stock}}</text></view>
+        </view>
+      </view>
+
+      <view class="form-grid apply-grid">
+        <view class="field">
+          <view class="label">购买数量</view>
+          <view class="qty-stepper">
+            <view class="qty-btn" hover-class="hover" data-step="-1" bindtap="stepQty">−</view>
+            <input class="qty-input" type="number" value="{{qty}}" bindinput="onQtyInput" />
+            <view class="qty-btn" hover-class="hover" data-step="1" bindtap="stepQty">+</view>
+          </view>
+        </view>
+        <view class="field">
+          <view class="label">合计</view>
+          <view class="apply-total">￥{{applyTotal}}</view>
+        </view>
+      </view>
+
+      <view class="field">
+        <view class="label">给卖家留句话 <text class="hint">选填，最多 200 字</text></view>
+        <textarea
+          class="textarea apply-note"
+          value="{{note}}"
+          maxlength="200"
+          placeholder="比如：明天中午在二食堂门口可以吗？"
+          placeholder-class="input-placeholder"
+          bindinput="onNoteInput"
+        />
+      </view>
+
+      <slide-confirm
+        id="applySlide"
+        label="滑动提交申请"
+        busy-label="提交中…"
+        done-label="已提交"
+        busy="{{submitting}}"
+        bind:confirm="applyConfirm"
+      />
+      <view class="hint-text apply-hint">同意后你会收到通知，可以在「我的购买」里和卖家私信。</view>
+    </view>
+  </view>
+</view>

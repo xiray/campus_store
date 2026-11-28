@@ -1,0 +1,143 @@
+<view class="page auth-page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <view class="auth-brand">
+      <view class="brand-mark">拾</view>
+      <view class="brand-title">{{mode === 'login' ? '欢迎回到拾集' : '加入拾集'}}</view>
+      <view class="brand-sub">{{mode === 'login' ? '登录后就能发布、申请和私信' : '只需要班级和姓名，同学之间更好找到彼此'}}</view>
+    </view>
+
+    <view class="auth-card">
+      <view class="auth-tabs">
+        <view class="auth-tab {{mode === 'login' ? 'active' : ''}}" data-mode="login" bindtap="switchMode">登录</view>
+        <view class="auth-tab {{mode === 'register' ? 'active' : ''}}" data-mode="register" bindtap="switchMode">注册</view>
+      </view>
+
+      <view wx:if="{{error}}" class="auth-error">{{error}}</view>
+
+      <block wx:if="{{mode === 'login'}}">
+        <view class="auth-form">
+          <view class="field">
+            <view class="label">用户名</view>
+            <input
+              class="input"
+              value="{{username}}"
+              placeholder="你注册时的用户名"
+              placeholder-class="input-placeholder"
+              data-field="username"
+              bindinput="onField"
+            />
+          </view>
+          <view class="field">
+            <view class="label">密码</view>
+            <input
+              class="input"
+              password
+              value="{{password}}"
+              placeholder="至少 6 位"
+              placeholder-class="input-placeholder"
+              data-field="password"
+              bindinput="onField"
+              confirm-type="done"
+              bindconfirm="submit"
+            />
+          </view>
+          <view class="remember-row">
+            <switch checked="{{remember}}" color="{{isDark ? '#3ecf8e' : '#188a5a'}}" bindchange="onRemember" />
+            <text class="remember-text">保持登录（30 天内免登录）</text>
+          </view>
+          <view class="btn btn-primary btn-lg btn-block {{submitting ? 'disabled' : ''}}" hover-class="hover" bindtap="submit">
+            {{submitting ? '登录中…' : '登录'}}
+          </view>
+          <view class="demo-row">
+            <text class="demo-text">演示账号 linxm / 123456</text>
+            <text class="demo-fill" bindtap="fillDemo">一键填入</text>
+          </view>
+        </view>
+      </block>
+
+      <block wx:else>
+        <view class="auth-form">
+          <view class="form-grid">
+            <view class="field">
+              <view class="label">真实姓名</view>
+              <input
+                class="input"
+                value="{{realName}}"
+                maxlength="20"
+                placeholder="便于同学认识你"
+                placeholder-class="input-placeholder"
+                data-field="realName"
+                bindinput="onField"
+              />
+            </view>
+            <view class="field">
+              <view class="label">班级</view>
+              <input
+                class="input"
+                value="{{className}}"
+                maxlength="24"
+                placeholder="例如：高二(3)班"
+                placeholder-class="input-placeholder"
+                data-field="className"
+                bindinput="onField"
+              />
+            </view>
+          </view>
+          <view class="field">
+            <view class="label">用户名 <text class="hint">3~16 位，登录时使用</text></view>
+            <input
+              class="input"
+              value="{{regUsername}}"
+              maxlength="16"
+              placeholder="字母 / 数字 / 下划线"
+              placeholder-class="input-placeholder"
+              data-field="regUsername"
+              bindinput="onField"
+            />
+          </view>
+          <view class="form-grid">
+            <view class="field">
+              <view class="label">密码</view>
+              <input
+                class="input"
+                password
+                value="{{regPassword}}"
+                maxlength="40"
+                placeholder="至少 6 位"
+                placeholder-class="input-placeholder"
+                data-field="regPassword"
+                bindinput="onField"
+              />
+            </view>
+            <view class="field">
+              <view class="label">再输一次</view>
+              <input
+                class="input"
+                password
+                value="{{regPassword2}}"
+                maxlength="40"
+                placeholder="两次要一致"
+                placeholder-class="input-placeholder"
+                data-field="regPassword2"
+                bindinput="onField"
+                confirm-type="done"
+                bindconfirm="submit"
+              />
+            </view>
+          </view>
+          <view class="btn btn-primary btn-lg btn-block {{submitting ? 'disabled' : ''}}" hover-class="hover" bindtap="submit">
+            {{submitting ? '创建中…' : '注册并登录'}}
+          </view>
+          <view class="auth-hint">注册即表示你愿意遵守校内二手交易的约定。</view>
+        </view>
+      </block>
+    </view>
+
+    <view class="server-row" bindtap="editBaseUrl">
+      <text class="server-label">服务端地址</text>
+      <text class="server-value">{{baseUrl}}</text>
+      <text class="server-edit">修改</text>
+    </view>
+    <view class="auth-foot">真机调试请把服务端地址改成电脑的局域网 IP，并确认手机和电脑在同一网络。</view>
+  </view>
+</view>

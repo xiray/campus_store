@@ -1,0 +1,54 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/publish/publish",
+    "pages/me/me",
+    "pages/detail/detail",
+    "pages/auth/auth",
+    "pages/orders/orders",
+    "pages/applications/applications",
+    "pages/business/business",
+    "pages/favorites/favorites",
+    "pages/chat/chat",
+    "pages/notifications/notifications",
+    "pages/leaderboard/leaderboard",
+    "pages/guide/guide"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#f7f5f0",
+    "navigationBarTitleText": "拾集",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f7f5f0",
+    "backgroundColorTop": "#f7f5f0",
+    "backgroundColorBottom": "#f7f5f0"
+  },
+  "tabBar": {
+    "color": "#8b958f",
+    "selectedColor": "#188a5a",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "集市"
+      },
+      {
+        "pagePath": "pages/publish/publish",
+        "text": "发布"
+      },
+      {
+        "pagePath": "pages/me/me",
+        "text": "我的"
+      }
+    ]
+  },
+  "usingComponents": {
+    "item-card": "/components/item-card/item-card",
+    "slide-confirm": "/components/slide-confirm/slide-confirm",
+    "empty-state": "/components/empty-state/empty-state"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

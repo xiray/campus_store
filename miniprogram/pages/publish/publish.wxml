@@ -1,0 +1,159 @@
+<view class="page {{isDark ? 'dark' : ''}}">
+  <view wx:if="{{!user}}" class="wrap">
+    <empty-state
+      icon="＋"
+      title="发布闲置需要先登录"
+      text="登录后就能拍照上架，AI 会帮你把描述写好。"
+      action="去登录 / 注册"
+      bind:action="goAuth"
+    />
+    <view class="guest-link" bindtap="goHome">先随便逛逛 →</view>
+  </view>
+
+  <block wx:else>
+    <view class="wrap">
+      <view class="section-head">
+        <view class="section-title"><text class="idx">卖</text>发布闲置</view>
+        <text class="sub">一图一价，AI 写描述</text>
+      </view>
+
+      <view class="panel">
+        <view class="panel-body publish-body">
+          <view class="field">
+            <view class="label">商品图片 <text class="hint">第一张作为封面 · 最多 5 张</text></view>
+            <view class="uploader">
+              <view wx:for="{{images}}" wx:key="path" class="thumb">
+                <image class="thumb-img" src="{{item.path}}" mode="aspectFill" data-index="{{index}}" bindtap="previewImage" />
+                <view wx:if="{{item.loading}}" class="thumb-mask"><text>上传中…</text></view>
+                <view wx:elif="{{item.failed}}" class="thumb-mask fail"><text>上传失败</text></view>
+                <view class="thumb-x" data-index="{{index}}" catchtap="removeImage">×</view>
+                <view wx:if="{{index === 0}}" class="thumb-cover">封面</view>
+              </view>
+              <view wx:if="{{images.length < 5}}" class="thumb add" hover-class="hover" bindtap="chooseImages">
+                <text class="add-plus">＋</text>
+                <text class="add-text">{{images.length ? '继续添加' : '添加图片'}}</text>
+              </view>
+            </view>
+            <view class="hint-text">建议横图，支持 jpg / png；上传后会自动压缩。</view>
+          </view>
+
+          <view class="field">
+            <view class="label">商品名称</view>
+            <input
+              class="input"
+              value="{{title}}"
+              maxlength="60"
+              placeholder="例如：高等数学 第七版 教材（几乎全新）"
+              placeholder-class="input-placeholder"
+              bindinput="onTitleInput"
+              bindblur="onTitleBlur"
+            />
+          </view>
+
+          <view class="field">
+            <view class="label">商品描述 <text class="hint">上传图片后 AI 会自动填写，可修改</text></view>
+            <textarea
+              class="textarea publish-desc"
+              value="{{description}}"
+              maxlength="1200"
+              placeholder="说说成色、入手时间、有没有磕碰，以及面交方式…"
+              placeholder-class="input-placeholder"
+              bindinput="onDescInput"
+            />
+            <view class="ai-row">
+              <view class="btn btn-sm btn-soft {{aiBusy ? 'disabled' : ''}}" hover-class="hover" bindtap="runAI">
+                {{aiBusy ? 'AI 生成中…' : '✦ AI 重新生成描述'}}
+              </view>
+              <text class="ai-state">{{aiState}}</text>
+            </view>
+          </view>
+
+          <view class="field">
+            <view class="label">新旧程度 <text class="hint">5 ~ 10 之间滑动</text></view>
+            <view class="condition-row">
+              <slider
+                class="condition-slider"
+                min="5"
+                max="10"
+                step="1"
+                value="{{condition}}"
+                activeColor="{{isDark ? '#3ecf8e' : '#188a5a'}}"
+                backgroundColor="{{isDark ? '#2a342f' : '#e4ded2'}}"
+                block-size="22"
+                bindchange="onCondition"
+                bindchanging="onCondition"
+              />
+              <view class="condition-value">
+                <text class="condition-num">{{condition}}</text>
+                <text class="condition-unit">/10 · {{conditionText}}</text>
+              </view>
+            </view>
+            <view class="chip-row-wrap condition-chips">
+              <view
+                wx:for="{{conditions}}"
+                wx:key="value"
+                class="chip {{condition === item.value ? 'active' : ''}}"
+                data-value="{{item.value}}"
+                bindtap="onQuickCondition"
+              >{{item.value}} · {{item.text}}</view>
+            </view>
+          </view>
+
+          <view class="field">
+            <view class="label">商品类别</view>
+            <view class="chip-row-wrap">
+              <view
+                wx:for="{{categories}}"
+                wx:key="*this"
+                class="chip {{category === item ? 'active' : ''}}"
+                data-name="{{item}}"
+                bindtap="onCategory"
+              >{{item}}</view>
+            </view>
+          </view>
+
+          <view class="form-grid">
+            <view class="field">
+              <view class="label">数量</view>
+              <view class="qty-stepper">
+                <view class="qty-btn" hover-class="hover" data-step="-1" bindtap="stepQty">−</view>
+                <input class="qty-input" type="number" value="{{qty}}" bindinput="onQtyInput" />
+                <view class="qty-btn" hover-class="hover" data-step="1" bindtap="stepQty">+</view>
+              </view>
+            </view>
+            <view class="field">
+              <view class="label">价格</view>
+              <view class="price-box">
+                <text class="price-cur">￥</text>
+                <input
+                  class="price-input"
+                  type="digit"
+                  value="{{price}}"
+                  placeholder="0.00"
+                  placeholder-class="input-placeholder"
+                  bindinput="onPriceInput"
+                />
+              </view>
+            </view>
+          </view>
+
+          <slide-confirm
+            id="publishSlide"
+            label="滑动上架这件闲置"
+            busy-label="发布中…"
+            done-label="已上架"
+            busy="{{submitting}}"
+            bind:confirm="publishConfirm"
+          />
+          <view class="hint-text">上架后可以在「我的生意」里查看申请、同意或拒绝，售罄会自动下架。</view>
+        </view>
+      </view>
+
+      <view class="foot">
+        <text>拾集 · 卖东西也要好好说话</text>
+        <text class="spacer"></text>
+        <text class="mono">校内面交</text>
+      </view>
+    </view>
+  </block>
+</view>

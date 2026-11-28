@@ -111,8 +111,29 @@ function verifyPassword(password, user) {
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
+/**
+ * 取会话令牌。网页端用 HttpOnly Cookie；微信小程序不自动携带 Cookie，
+ * 因此同时支持 `x-session-token` 头（登录/注册时按需下发 sessionToken）。
+ */
+function sessionTokenOf(req) {
+  const fromCookie = parseCookies(req).sid;
+  if (fromCookie) return fromCookie;
+  const fromHeader = req.headers['x-session-token'];
+  if (fromHeader) return String(fromHeader).trim();
+  const auth = req.headers.authorization || '';
+  const m = /^Bearer\s+(\S+)$/i.exec(auth);
+  return m ? m[1] : '';
+}
+
+function isMiniProgram(req, body) {
+  return (
+    String(req.headers['x-client'] || '').toLowerCase() === 'miniprogram' ||
+    !!(body && body.client === 'miniprogram')
+  );
+}
+
 function sessionOf(req) {
-  const token = parseCookies(req).sid;
+  const token = sessionTokenOf(req);
   if (!token) return null;
   const list = db().sessions;
   const s = list[token];
@@ -484,7 +505,11 @@ async function api(req, res, url) {
     setCookie(res, 'sid', token, SESSION_TTL);
     store.save();
     pushLog('register', user, `${realName}（@${username}）注册了账号`);
-    return json(res, 201, { ok: true, user: publicUser(user) });
+    return json(res, 201, {
+      ok: true,
+      user: publicUser(user),
+      ...(isMiniProgram(req, body) ? { sessionToken: token } : {}),
+    });
   }
 
   if (p === '/api/login' && method === 'POST') {
@@ -508,11 +533,16 @@ async function api(req, res, url) {
     setCookie(res, 'sid', token, ttl);
     store.save();
     pushLog('login', user, `${user.realName} 登录了`);
-    return json(res, 200, { ok: true, user: publicUser(user), remember });
+    return json(res, 200, {
+      ok: true,
+      user: publicUser(user),
+      remember,
+      ...(isMiniProgram(req, body) ? { sessionToken: token } : {}),
+    });
   }
 
   if (p === '/api/logout' && method === 'POST') {
-    const token = parseCookies(req).sid;
+    const token = sessionTokenOf(req);
     if (token && db().sessions[token]) delete db().sessions[token];
     clearCookie(res, 'sid');
     store.save();
@@ -1171,10 +1201,9 @@ setInterval(() => {
 }, 60 * 1000).unref();
 
 server.listen(PORT, HOST, () => {
-  console.log(`\n  拾集 · 校园二手集市`);
-  console.log(`  ➜  主站    http://localhost:${PORT}/`);
-  console.log(`  ➜  介绍页  http://localhost:${PORT}/intro`);
-  console.log(`  ➜  监控站  http://localhost:${PORT}/monitor`);
+  console.log(`\n  拾集 · 校园二手集市 API`);
+  console.log(`  ➜  接口    http://localhost:${PORT}/api/health`);
+  console.log(`  ➜  小程序  ${path.join(store.ROOT, 'miniprogram')}`);
   console.log(`  ➜  数据    ${store.DB_FILE}\n`);
 });
 

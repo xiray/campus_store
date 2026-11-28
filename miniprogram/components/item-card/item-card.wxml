@@ -1,0 +1,33 @@
+<view class="icard" hover-class="icard-hover" bindtap="onOpen">
+  <view class="icard-media">
+    <image
+      wx:if="{{item.cover && !coverFailed}}"
+      class="icard-img"
+      src="{{item.cover}}"
+      mode="aspectFill"
+      lazy-load
+      binderror="onImgError"
+    />
+    <view wx:else class="icard-fallback">
+      <text class="icard-fallback-text">{{item.category || '拾集'}}</text>
+      <text class="icard-fallback-sub">CAMPUS LOOP</text>
+    </view>
+    <view class="icard-cond">{{item.condition}}/10 新</view>
+    <view class="icard-fav {{fav ? 'on' : ''}}" catchtap="onFav">{{fav ? '♥' : '♡'}}</view>
+    <view wx:if="{{item.sold}}" class="icard-sold">已售罄</view>
+  </view>
+  <view class="icard-body">
+    <view class="icard-price">
+      <text class="cur">￥</text>{{item.priceText}}
+      <text class="stock">{{item.sold ? '已下架' : '剩 ' + item.stock}}</text>
+    </view>
+    <view class="icard-title">{{item.title}}</view>
+    <view class="icard-foot">
+      <view class="avatar avatar-sm" style="background:{{item.sellerColor}}">{{item.sellerInitial}}</view>
+      <text class="icard-name">{{item.sellerName}}</text>
+      <text wx:if="{{item.appliedPending}}" class="icard-pending">已申请</text>
+      <text wx:elif="{{item.mine && item.pendingCount}}" class="icard-pending">待审 {{item.pendingCount}}</text>
+      <text wx:else class="icard-rep">★ {{item.repText}}</text>
+    </view>
+  </view>
+</view>

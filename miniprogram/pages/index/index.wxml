@@ -1,0 +1,159 @@
+<view class="page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <view class="hero">
+      <view class="hero-glow"></view>
+      <view class="hero-eyebrow"><view class="pulse"></view>校园闲置 · 同校面交</view>
+      <view class="hero-title">让闲置，<text class="em">再遇见</text>。</view>
+      <view class="hero-sub">拾集只属于本校同学。拍张照上架，AI 帮你写描述；申请、审批、私信、评分，都在同一个地方完成。</view>
+
+      <view class="search">
+        <text class="search-ico">⌕</text>
+        <input
+          class="search-input"
+          value="{{keyword}}"
+          placeholder="搜商品、类别或同学"
+          placeholder-class="input-placeholder"
+          confirm-type="search"
+          bindinput="onSearchInput"
+          bindconfirm="onSearchConfirm"
+        />
+        <view wx:if="{{keyword}}" class="search-clear" catchtap="onSearchClear">×</view>
+        <view class="search-btn" hover-class="hover" catchtap="onSearchConfirm">搜索</view>
+      </view>
+
+      <view class="hero-actions">
+        <view class="btn btn-primary" hover-class="hover" bindtap="goPublish">＋ 发布闲置</view>
+        <view class="btn" hover-class="hover" bindtap="goLeaderboard">★ 信誉排行榜</view>
+      </view>
+
+      <view class="hero-stats">
+        <view wx:for="{{stats}}" wx:key="label" class="stat-tile {{item.accent ? 'accent' : ''}}">
+          <text class="stat-num">{{item.value}}</text>
+          <text class="stat-label">{{item.label}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="section-head">
+      <view class="section-title"><text class="idx">01</text>{{feed.q ? '搜索「' + feed.q + '」' : '逛集市'}}</view>
+      <text class="sub">{{total}} 件闲置</text>
+    </view>
+
+    <scroll-view class="chip-row" scroll-x enable-flex show-scrollbar="{{false}}">
+      <view class="chip {{feed.category === '全部' ? 'active' : ''}}" data-name="全部" bindtap="onCategory">全部</view>
+      <view
+        wx:for="{{catChips}}"
+        wx:key="name"
+        class="chip {{feed.category === item.name ? 'active' : ''}}"
+        data-name="{{item.name}}"
+        bindtap="onCategory"
+      >{{item.name}}<text class="count">{{item.count}}</text></view>
+    </scroll-view>
+
+    <view class="toolbar">
+      <view class="seg">
+        <view
+          wx:for="{{sorts}}"
+          wx:key="key"
+          class="seg-item {{feed.sort === item.key ? 'active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="onSort"
+        >{{item.label}}</view>
+      </view>
+      <view class="filter-btn {{activeFilterCount ? 'on' : ''}}" bindtap="openFilter">
+        筛选<text wx:if="{{activeFilterCount}}"> · {{activeFilterCount}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{filterOpen}}" class="filter-panel">
+      <view class="filter-head">
+        <text class="filter-title">筛选闲置</text>
+        <view class="filter-head-actions">
+          <text wx:if="{{activeFilterCount}}" class="filter-clear" bindtap="clearFilters">清除全部</text>
+          <text class="filter-close" bindtap="closeFilter">收起</text>
+        </view>
+      </view>
+      <view class="field">
+        <view class="label">发布时间</view>
+        <view class="chip-row-wrap">
+          <view
+            wx:for="{{daysOptions}}"
+            wx:key="value"
+            class="chip {{draft.days === item.value ? 'active' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="onFilterDay"
+          >{{item.label}}</view>
+        </view>
+      </view>
+      <view class="field">
+        <view class="label">价格区间 <text class="hint">选填</text></view>
+        <view class="range-row">
+          <view class="range-input">
+            <text class="range-cur">￥</text>
+            <input
+              type="number"
+              value="{{draft.minPrice}}"
+              placeholder="最低"
+              placeholder-class="input-placeholder"
+              data-field="minPrice"
+              bindinput="onPriceInput"
+            />
+          </view>
+          <text class="range-dash">—</text>
+          <view class="range-input">
+            <text class="range-cur">￥</text>
+            <input
+              type="number"
+              value="{{draft.maxPrice}}"
+              placeholder="最高"
+              placeholder-class="input-placeholder"
+              data-field="maxPrice"
+              bindinput="onPriceInput"
+            />
+          </view>
+        </view>
+      </view>
+      <view class="filter-actions">
+        <view class="btn btn-sm" hover-class="hover" bindtap="resetDraft">重置</view>
+        <view class="btn btn-sm btn-primary grow" hover-class="hover" bindtap="applyFilter">应用筛选</view>
+      </view>
+    </view>
+
+    <view wx:if="{{loading}}" class="grid">
+      <view wx:for="{{skeletons}}" wx:key="*this" class="grid-cell">
+        <view class="skel" style="height: 372rpx"></view>
+      </view>
+    </view>
+
+    <block wx:elif="{{items.length}}">
+      <view class="grid">
+        <view wx:for="{{items}}" wx:key="id" class="grid-cell">
+          <item-card item="{{item}}" bind:favoritechange="onFavoriteChange" />
+        </view>
+      </view>
+      <view wx:if="{{hasMore}}" class="load-more" bindtap="onLoadMore">{{loadingMore ? '加载中…' : '加载更多'}}</view>
+      <view wx:else class="load-end">已经逛到底啦 · 共 {{total}} 件</view>
+    </block>
+
+    <block wx:elif="{{loadError}}">
+      <empty-state icon="!" title="加载失败" text="{{loadError}}" action="重新加载" bind:action="retry" />
+    </block>
+
+    <block wx:else>
+      <empty-state
+        icon="⌕"
+        title="没有找到符合条件的闲置"
+        text="换个关键词，或者放宽筛选条件试试。"
+        action="发布一件闲置"
+        bind:action="goPublish"
+      />
+    </block>
+
+    <view class="foot">
+      <text>拾集 · 校园二手集市</text>
+      <text class="foot-link" bindtap="goGuide">使用指南</text>
+      <text class="spacer"></text>
+      <text class="mono">CAMPUS LOOP © 2026</text>
+    </view>
+  </view>
+</view>

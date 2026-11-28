@@ -1,0 +1,15 @@
+<view
+  class="sc-track {{disabled || busy ? 'is-disabled' : ''}} {{tone === 'danger' ? 'is-danger' : ''}}"
+  bindtouchstart="onStart"
+  catchtouchmove="onMove"
+  bindtouchend="onEnd"
+  bindtouchcancel="onEnd"
+>
+  <view class="sc-fill" style="width:{{left + padPx + knobPx}}px"></view>
+  <text class="sc-label {{textLight ? 'is-light' : ''}}">
+    {{done ? doneLabel : busy ? busyLabel : dragging ? '松手提交' : label}}
+  </text>
+  <view class="sc-knob" style="left:{{left + padPx}}px;width:{{knobPx}}px;height:{{knobPx}}px">
+    <text class="sc-knob-text">{{done ? '✓' : '→'}}</text>
+  </view>
+</view>

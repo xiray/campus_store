@@ -1,0 +1,113 @@
+<view class="page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <view wx:if="{{!user}}" class="guest">
+      <empty-state
+        icon="▤"
+        title="登录后查看你的购买"
+        text="卖家同意申请后，订单会出现在这里，可以私信和评分。"
+        action="登录 / 注册"
+        bind:action="goAuth"
+      />
+    </view>
+
+    <block wx:else>
+      <view class="section-head">
+        <view class="section-title"><text class="idx">买</text>我的购买</view>
+        <text class="sub">{{orders.length}} 笔成交</text>
+      </view>
+
+      <view wx:if="{{loading}}" class="stack">
+        <view class="skel" style="height: 260rpx"></view>
+        <view class="skel" style="height: 260rpx"></view>
+      </view>
+
+      <view wx:elif="{{error}}" class="stack">
+        <empty-state icon="!" title="加载失败" text="{{error}}" action="重试" bind:action="loadOrders" />
+      </view>
+
+      <view wx:elif="{{orders.length}}" class="stack">
+        <view wx:for="{{orders}}" wx:key="id" class="doc order-doc">
+          <view class="doc-media" data-id="{{item.item.id}}" bindtap="goItem">
+            <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" />
+            <view wx:else class="order-cover-fallback">{{item.item.category}}</view>
+          </view>
+          <view class="doc-main">
+            <view class="doc-title">
+              <text class="order-title" data-id="{{item.item.id}}" bindtap="goItem">{{item.itemTitle}}</text>
+              <text class="badge">已成交</text>
+              <text wx:if="{{item.rated}}" class="badge badge-plain">已评价 {{item.ratedStars}}</text>
+            </view>
+            <view class="doc-meta">
+              <text>{{item.qty}} 件 · 合计 ￥{{item.totalText}}</text>
+              <text>卖家 {{item.otherName}}</text>
+              <text>{{item.timeText}}</text>
+            </view>
+            <view wx:if="{{item.lastMessage}}" class="doc-note">最新私信：{{item.lastMessage}}</view>
+            <view class="doc-actions">
+              <view class="btn btn-sm" data-order="{{item.id}}" bindtap="openChat">
+                私信卖家{{item.messageCount ? '（' + item.messageCount + '）' : ''}}
+              </view>
+              <view wx:if="{{!item.rated}}" class="btn btn-sm btn-soft" data-order="{{item.id}}" bindtap="openRate">
+                ★ 给卖家评分
+              </view>
+              <text wx:else class="badge badge-plain">感谢你的评价</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <empty-state
+        wx:else
+        icon="▤"
+        title="还没有成交的订单"
+        text="去集市申请一件闲置，卖家同意后就会出现在这里。"
+        action="去逛集市"
+        bind:action="goHome"
+      />
+
+      <view class="foot">
+        <text>校内面交 · 当面验货</text>
+        <text class="spacer"></text>
+        <text class="mono">{{orders.length}} ORDERS</text>
+      </view>
+    </block>
+  </view>
+
+  <view class="mask {{rateOpen ? 'show' : ''}}" bindtap="closeRate" catchtouchmove="noop"></view>
+  <view class="sheet {{rateOpen ? 'show' : ''}}">
+    <view wx:if="{{rateOrder}}">
+      <view class="sheet-head">
+        <view class="grow">
+          <view class="sheet-title">给这次交易评个分</view>
+          <view class="sheet-sub">{{rateOrder.itemTitle}} · 卖家 {{rateOrder.otherName}}</view>
+        </view>
+        <view class="sheet-close" bindtap="closeRate">×</view>
+      </view>
+      <view class="rate-stars">
+        <view
+          wx:for="{{stars}}"
+          wx:key="*this"
+          class="rate-star {{score >= item ? 'on' : ''}}"
+          data-score="{{item}}"
+          bindtap="pickStar"
+        >★</view>
+      </view>
+      <view class="rate-text">{{score}} 星 · {{scoreText}}</view>
+      <view class="field">
+        <view class="label">说点什么 <text class="hint">选填</text></view>
+        <textarea
+          class="textarea"
+          value="{{comment}}"
+          maxlength="120"
+          placeholder="描述准确吗？卖家好沟通吗？"
+          placeholder-class="input-placeholder"
+          bindinput="onComment"
+        />
+      </view>
+      <view class="btn btn-primary btn-block {{submitting ? 'disabled' : ''}}" hover-class="hover" bindtap="submitRate">
+        {{submitting ? '提交中…' : '提交评分'}}
+      </view>
+      <view class="hint-text rate-hint">评分会计入对方的信誉度，之后不能修改。</view>
+    </view>
+  </view>
+</view>

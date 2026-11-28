@@ -1,0 +1,144 @@
+<view class="page me-page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <view wx:if="{{user}}" class="profile">
+      <view class="profile-top">
+        <view class="avatar profile-avatar" style="background:{{user.color || '#188a5a'}}">{{user.initial}}</view>
+        <view class="profile-main">
+          <view class="profile-name">
+            {{user.realName}}
+            <text wx:if="{{user.className}}" class="badge badge-plain">{{user.className}}</text>
+          </view>
+          <view class="profile-meta">
+            <text class="stars">{{user.starsText}}</text>
+            <text>{{user.repText}} 信誉</text>
+            <text>· {{user.repCount || 0}} 次评价</text>
+          </view>
+        </view>
+        <view class="bell" data-url="/pages/notifications/notifications" bindtap="goPage">
+          <text class="bell-ico">◔</text>
+          <view wx:if="{{unread}}" class="bell-dot">{{unread > 9 ? '9+' : unread}}</view>
+        </view>
+      </view>
+
+      <view class="profile-stats">
+        <view class="pstat" data-url="/pages/orders/orders" bindtap="goPage">
+          <text class="pstat-num">{{counts.orders}}</text>
+          <text class="pstat-label">我的购买</text>
+        </view>
+        <view class="pstat" data-url="/pages/applications/applications" bindtap="goPage">
+          <text class="pstat-num">{{counts.applications}}</text>
+          <text class="pstat-label">待回复</text>
+        </view>
+        <view class="pstat" data-url="/pages/business/business" bindtap="goPage">
+          <text class="pstat-num">{{counts.sales}}</text>
+          <text class="pstat-label">待审批</text>
+        </view>
+        <view class="pstat" data-url="/pages/favorites/favorites" bindtap="goPage">
+          <text class="pstat-num">{{counts.favorites}}</text>
+          <text class="pstat-label">收藏</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="login-card">
+      <view class="login-mark">拾</view>
+      <view class="login-title">登录拾集</view>
+      <view class="login-sub">发布闲置、申请购买、私信和评分，都需要登录后才能进行。</view>
+      <view class="login-actions">
+        <view class="btn btn-primary grow" hover-class="hover" bindtap="goAuth">登录</view>
+        <view class="btn grow" hover-class="hover" bindtap="goRegister">注册新账号</view>
+      </view>
+    </view>
+
+    <view class="menu">
+      <view class="menu-group-title">交易</view>
+      <view class="menu-item" data-url="/pages/notifications/notifications" bindtap="goPage">
+        <view class="menu-ico">◔</view>
+        <view class="menu-body">
+          <view class="menu-label">通知中心</view>
+          <view class="menu-sub">申请、成交、私信和评分提醒</view>
+        </view>
+        <view wx:if="{{unread}}" class="menu-badge">{{unread > 99 ? '99+' : unread}}</view>
+        <view class="menu-arrow">›</view>
+      </view>
+      <view class="menu-item" data-url="/pages/orders/orders" bindtap="goPage">
+        <view class="menu-ico">▤</view>
+        <view class="menu-body">
+          <view class="menu-label">我的购买</view>
+          <view class="menu-sub">{{counts.orders}} 笔成交 · 可私信、评分</view>
+        </view>
+        <view class="menu-arrow">›</view>
+      </view>
+      <view class="menu-item" data-url="/pages/applications/applications" bindtap="goPage">
+        <view class="menu-ico">✉</view>
+        <view class="menu-body">
+          <view class="menu-label">我的申请</view>
+          <view class="menu-sub">{{counts.applications}} 条等待卖家回复</view>
+        </view>
+        <view wx:if="{{counts.applications}}" class="menu-badge warn">{{counts.applications}}</view>
+        <view class="menu-arrow">›</view>
+      </view>
+      <view class="menu-item" data-url="/pages/business/business" bindtap="goPage">
+        <view class="menu-ico">▦</view>
+        <view class="menu-body">
+          <view class="menu-label">我的生意</view>
+          <view class="menu-sub">{{counts.sales}} 条申请等你处理</view>
+        </view>
+        <view wx:if="{{counts.sales}}" class="menu-badge warn">{{counts.sales}}</view>
+        <view class="menu-arrow">›</view>
+      </view>
+      <view class="menu-item" data-url="/pages/favorites/favorites" bindtap="goPage">
+        <view class="menu-ico">♡</view>
+        <view class="menu-body">
+          <view class="menu-label">我的收藏</view>
+          <view class="menu-sub">{{counts.favorites}} 件心动闲置</view>
+        </view>
+        <view class="menu-arrow">›</view>
+      </view>
+    </view>
+
+    <view class="menu">
+      <view class="menu-group-title">设置</view>
+      <view class="menu-item">
+        <view class="menu-ico">◐</view>
+        <view class="menu-body">
+          <view class="menu-label">深色模式</view>
+          <view class="menu-sub">换肤后所有页面同步</view>
+        </view>
+        <switch checked="{{isDark}}" color="{{isDark ? '#3ecf8e' : '#188a5a'}}" bindchange="onThemeChange" />
+      </view>
+      <view class="menu-item" bindtap="editBaseUrl">
+        <view class="menu-ico">⌁</view>
+        <view class="menu-body">
+          <view class="menu-label">服务端地址</view>
+          <view class="menu-sub mono">{{baseUrl}}</view>
+        </view>
+        <view class="menu-arrow">›</view>
+      </view>
+      <view class="menu-item" data-url="/pages/guide/guide" bindtap="goPage">
+        <view class="menu-ico">?</view>
+        <view class="menu-body">
+          <view class="menu-label">使用指南</view>
+          <view class="menu-sub">发布、申请、审批、面交的完整流程</view>
+        </view>
+        <view class="menu-arrow">›</view>
+      </view>
+      <view class="menu-item" bindtap="about">
+        <view class="menu-ico">i</view>
+        <view class="menu-body">
+          <view class="menu-label">关于拾集</view>
+          <view class="menu-sub">v1.0 · 校园二手集市小程序版</view>
+        </view>
+        <view class="menu-arrow">›</view>
+      </view>
+    </view>
+
+    <view wx:if="{{user}}" class="logout-btn" hover-class="hover" bindtap="logout">退出登录</view>
+
+    <view class="me-foot">
+      <text class="mono">CAMPUS LOOP © 2026</text>
+      <text>·</text>
+      <text>校内面交 · 当面验货</text>
+    </view>
+  </view>
+</view>

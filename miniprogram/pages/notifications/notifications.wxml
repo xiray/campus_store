@@ -1,0 +1,65 @@
+<view class="page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <view wx:if="{{!user}}">
+      <empty-state
+        icon="◔"
+        title="登录后查看通知"
+        text="申请、成交、私信和评分提醒都会出现在这里。"
+        action="登录 / 注册"
+        bind:action="goAuth"
+      />
+    </view>
+
+    <block wx:else>
+      <view class="section-head">
+        <view class="section-title"><text class="idx">◔</text>通知中心</view>
+        <view class="notice-tools">
+          <text wx:if="{{unread}}" class="notice-unread">{{unread}} 条未读</text>
+          <text class="notice-readall" bindtap="readAll">全部已读</text>
+        </view>
+      </view>
+
+      <view wx:if="{{loading}}" class="stack">
+        <view class="skel" style="height: 140rpx"></view>
+        <view class="skel" style="height: 140rpx"></view>
+        <view class="skel" style="height: 140rpx"></view>
+      </view>
+
+      <view wx:elif="{{error}}">
+        <empty-state icon="!" title="加载失败" text="{{error}}" action="重试" bind:action="loadNotices" />
+      </view>
+
+      <view wx:elif="{{list.length}}" class="notice-list">
+        <view
+          wx:for="{{list}}"
+          wx:key="id"
+          class="notice-item {{item.unread ? 'unread' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="openNotice"
+        >
+          <view class="notice-ico">{{item.icon}}</view>
+          <view class="notice-body">
+            <view class="notice-text">{{item.text}}</view>
+            <view class="notice-time">{{item.timeText}}</view>
+          </view>
+          <view wx:if="{{item.unread}}" class="notice-dot"></view>
+        </view>
+      </view>
+
+      <empty-state
+        wx:else
+        icon="◔"
+        title="还没有通知"
+        text="发布、申请、成交后的消息都会出现在这里。"
+        action="去逛集市"
+        bind:action="goHome"
+      />
+
+      <view class="foot">
+        <text>通知每 15 秒自动刷新一次</text>
+        <text class="spacer"></text>
+        <text class="mono">NOTICES</text>
+      </view>
+    </block>
+  </view>
+</view>

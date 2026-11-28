@@ -1,0 +1,45 @@
+<view class="page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <view class="guide-hero">
+      <view class="guide-eyebrow">HOW IT WORKS</view>
+      <view class="guide-title">在拾集，完成一次交易。</view>
+      <view class="guide-sub">五步就够。所有操作都在小程序里完成，不用加好友，也不用跳转其他应用。</view>
+    </view>
+
+    <view class="steps">
+      <view wx:for="{{steps}}" wx:key="idx" class="step">
+        <view class="step-index">{{item.idx}}</view>
+        <view class="step-body">
+          <view class="step-title">{{item.title}}</view>
+          <view class="step-text">{{item.text}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section-head">
+      <view class="section-title"><text class="idx">FAQ</text>常见问题</view>
+    </view>
+    <view class="faq">
+      <view wx:for="{{faq}}" wx:key="q" class="faq-item">
+        <view class="faq-q"><text class="faq-mark">Q</text>{{item.q}}</view>
+        <view class="faq-a">{{item.a}}</view>
+      </view>
+    </view>
+
+    <view class="safety">
+      <view class="safety-title">安全提醒</view>
+      <view class="safety-text">校内面交、当面验货；不要提前转账给陌生人。拾集是校园演示项目，不提供担保交易，请自行判断。</view>
+    </view>
+
+    <view class="guide-actions">
+      <view class="btn btn-primary grow" hover-class="hover" bindtap="goPublish">发布一件闲置</view>
+      <view class="btn grow" hover-class="hover" bindtap="goHome">去逛集市</view>
+    </view>
+
+    <view class="foot">
+      <text>拾集 · 让闲置再遇见</text>
+      <text class="spacer"></text>
+      <text class="mono">CAMPUS LOOP</text>
+    </view>
+  </view>
+</view>

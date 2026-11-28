@@ -1,0 +1,74 @@
+<view class="page chat-page {{isDark ? 'dark' : ''}}">
+  <view wx:if="{{!user}}" class="wrap">
+    <empty-state
+      icon="◔"
+      title="登录后查看私信"
+      text="成交后可以在这里和对方约面交时间。"
+      action="登录 / 注册"
+      bind:action="goAuth"
+    />
+  </view>
+
+  <block wx:elif="{{order}}">
+    <view class="chat-head">
+      <view class="avatar avatar-lg" style="background:{{order.otherColor}}">{{order.otherInitial}}</view>
+      <view class="chat-title">
+        <view class="chat-name">
+          {{order.otherName}}
+          <text class="badge badge-plain">{{order.roleText}}</text>
+        </view>
+        <view class="chat-item" bindtap="goItem">{{order.itemTitle}} ›</view>
+      </view>
+      <view class="chat-amount">￥{{order.total}}</view>
+    </view>
+
+    <view class="chat-hint">
+      {{order.role === 'buyer' ? '校内面交，当面验货再付款更稳妥。' : '约定好时间地点，当面收款更安心。'}}
+    </view>
+
+    <scroll-view
+      class="chat-scroll"
+      scroll-y
+      scroll-into-view="{{intoView}}"
+      scroll-with-animation
+      enhanced
+      show-scrollbar="{{false}}"
+    >
+      <view wx:if="{{!messages.length}}" class="chat-empty">
+        <text class="chat-empty-ico">◔</text>
+        <text>还没有消息，先打个招呼吧～</text>
+      </view>
+      <view wx:for="{{messages}}" wx:key="id" id="msg-{{item.id}}" class="msg {{item.mine ? 'mine' : ''}}">
+        <view wx:if="{{!item.mine}}" class="avatar avatar-sm" style="background:{{item.fromColor}}">{{item.fromInitial}}</view>
+        <view class="bubble-wrap">
+          <view class="bubble">{{item.text}}</view>
+          <view class="msg-time">{{item.timeText}}</view>
+        </view>
+      </view>
+      <view class="chat-pad"></view>
+    </scroll-view>
+
+    <view class="chat-input-bar">
+      <input
+        class="chat-input"
+        value="{{input}}"
+        placeholder="说点什么…"
+        placeholder-class="input-placeholder"
+        confirm-type="send"
+        adjust-position
+        cursor-spacing="24"
+        bindinput="onInput"
+        bindconfirm="send"
+      />
+      <view class="send-btn {{input ? 'on' : ''}}" hover-class="hover" bindtap="send">{{sending ? '…' : '发送'}}</view>
+    </view>
+  </block>
+
+  <view wx:elif="{{loading}}" class="wrap">
+    <view class="skel" style="height: 300rpx; margin-top: 40rpx"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="wrap">
+    <empty-state icon="!" title="会话无法打开" text="{{error}}" action="返回" bind:action="goBack" />
+  </view>
+</view>

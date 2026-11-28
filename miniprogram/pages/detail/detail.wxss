@@ -1,0 +1,331 @@
+.detail-page {
+  padding-bottom: calc(210rpx + env(safe-area-inset-bottom));
+}
+.back-link {
+  margin: 20rpx 32rpx 12rpx;
+  color: var(--text-2);
+}
+.back-arrow {
+  font-size: 40rpx;
+  line-height: 1;
+  margin-right: 6rpx;
+}
+.gallery {
+  position: relative;
+  margin: 0 32rpx;
+  border-radius: 36rpx;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1rpx solid var(--line);
+}
+.gallery-swiper {
+  width: 100%;
+  height: 600rpx;
+}
+.gallery-img {
+  width: 100%;
+  height: 600rpx;
+  display: block;
+}
+.gallery-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 600rpx;
+  gap: 10rpx;
+  background: radial-gradient(circle at 30% 20%, var(--accent-soft), var(--bg-tint));
+}
+.gallery-empty-text {
+  font-size: 66rpx;
+  font-weight: 800;
+  letter-spacing: 8rpx;
+  color: var(--text-2);
+}
+.gallery-empty-sub {
+  font-family: var(--mono);
+  font-size: 20rpx;
+  letter-spacing: 6rpx;
+  color: var(--text-3);
+}
+.gallery-count {
+  position: absolute;
+  right: 20rpx;
+  bottom: 20rpx;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: rgba(12, 20, 16, 0.52);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 21rpx;
+}
+.gallery-badge {
+  position: absolute;
+  left: 20rpx;
+  bottom: 20rpx;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1c2320;
+  font-size: 21rpx;
+  font-weight: 600;
+}
+
+.detail-card {
+  margin-top: 26rpx;
+  padding: 30rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 36rpx;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.detail-top {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+.detail-price {
+  display: flex;
+  align-items: baseline;
+  font-family: var(--mono);
+  font-size: 58rpx;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -1rpx;
+}
+.detail-price .cur {
+  font-size: 28rpx;
+  margin-right: 4rpx;
+}
+.detail-price .unit {
+  margin-left: 10rpx;
+  font-size: 22rpx;
+  font-family: inherit;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.fav-pill {
+  margin-left: auto;
+  padding: 12rpx 22rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
+  font-size: 23rpx;
+  color: var(--text-2);
+  background: var(--surface);
+}
+.fav-pill.on {
+  color: var(--danger);
+  border-color: rgba(201, 79, 61, 0.35);
+  background: var(--danger-soft);
+}
+.detail-title {
+  margin-top: 22rpx;
+  font-size: 40rpx;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.5rpx;
+}
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+.detail-desc {
+  margin-top: 24rpx;
+  font-size: 27rpx;
+  line-height: 1.85;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.spec-grid {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 26rpx;
+}
+.spec {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 18rpx 16rpx;
+  border-radius: 20rpx;
+  background: var(--surface-2);
+}
+.spec-label {
+  font-size: 20rpx;
+  color: var(--text-3);
+}
+.spec-value {
+  font-size: 26rpx;
+  font-weight: 700;
+}
+.seller-card {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  margin-top: 28rpx;
+  padding: 20rpx;
+  border-radius: 24rpx;
+  background: var(--surface-2);
+}
+.seller-main {
+  flex: 1;
+  min-width: 0;
+}
+.seller-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+.seller-class {
+  font-size: 19rpx;
+}
+.seller-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  color: var(--text-3);
+}
+.seller-listed {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-left: 18rpx;
+  border-left: 1rpx solid var(--line);
+}
+.seller-listed-num {
+  font-family: var(--mono);
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+.seller-listed-label {
+  font-size: 19rpx;
+  color: var(--text-3);
+}
+.own-note {
+  margin-top: 24rpx;
+  padding: 20rpx;
+  border-radius: 20rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+.own-link {
+  font-weight: 700;
+  text-decoration: underline;
+  margin-left: 6rpx;
+}
+.detail-hint {
+  margin-top: 30rpx;
+  padding: 0 6rpx;
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: var(--text-3);
+}
+
+.action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--line);
+  background: var(--surface);
+}
+.fav-action {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100rpx;
+  gap: 2rpx;
+}
+.fav-heart {
+  font-size: 38rpx;
+  line-height: 1.1;
+  color: var(--text-3);
+}
+.fav-heart.on {
+  color: var(--danger);
+}
+.fav-label {
+  font-size: 20rpx;
+  color: var(--text-3);
+}
+.action-bar .btn {
+  flex: 1;
+  min-height: 88rpx;
+  font-size: 29rpx;
+}
+
+.apply-doc {
+  margin-bottom: 26rpx;
+}
+.apply-doc-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 24rpx;
+  color: var(--text-3);
+}
+.apply-grid {
+  margin-bottom: 24rpx;
+}
+.qty-stepper {
+  display: flex;
+  align-items: center;
+  height: 80rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 18rpx;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.qty-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 70rpx;
+  height: 100%;
+  font-size: 34rpx;
+  color: var(--text-2);
+}
+.qty-input {
+  flex: 1;
+  width: 40rpx;
+  height: 100%;
+  text-align: center;
+  font-size: 28rpx;
+  font-family: var(--mono);
+  color: var(--text);
+}
+.apply-total {
+  padding-top: 14rpx;
+  font-family: var(--mono);
+  font-size: 40rpx;
+  font-weight: 700;
+  color: var(--text);
+}
+.apply-note {
+  min-height: 150rpx;
+}
+.apply-hint {
+  margin-top: 18rpx;
+}

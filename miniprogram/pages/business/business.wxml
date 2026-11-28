@@ -1,0 +1,188 @@
+<view class="page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <view wx:if="{{!user}}">
+      <empty-state
+        icon="▦"
+        title="登录后管理你的闲置"
+        text="发布的商品、收到的申请都在这里处理。"
+        action="登录 / 注册"
+        bind:action="goAuth"
+      />
+    </view>
+
+    <block wx:else>
+      <view class="section-head">
+        <view class="section-title"><text class="idx">卖</text>我的生意</view>
+        <text class="sub">有申请的闲置优先显示</text>
+      </view>
+
+      <view wx:if="{{pendingTotal}}" class="biz-alert">
+        <text class="biz-alert-ico">◔</text>
+        <text>有 <text class="biz-alert-num">{{pendingTotal}}</text> 条申请等你处理，同意后会自动扣库存。</text>
+      </view>
+
+      <view class="tabs">
+        <view class="tab {{filter === 'all' ? 'active' : ''}}" data-filter="all" bindtap="setFilter">全部<text class="tab-n">{{counts.all}}</text></view>
+        <view class="tab {{filter === 'pending' ? 'active' : ''}}" data-filter="pending" bindtap="setFilter">待审批<text class="tab-n">{{counts.pending}}</text></view>
+        <view class="tab {{filter === 'active' ? 'active' : ''}}" data-filter="active" bindtap="setFilter">在架<text class="tab-n">{{counts.active}}</text></view>
+        <view class="tab {{filter === 'done' ? 'active' : ''}}" data-filter="done" bindtap="setFilter">已结束<text class="tab-n">{{counts.done}}</text></view>
+      </view>
+
+      <view wx:if="{{loading}}" class="stack">
+        <view class="skel" style="height: 340rpx"></view>
+        <view class="skel" style="height: 340rpx"></view>
+      </view>
+
+      <view wx:elif="{{error}}" class="stack">
+        <empty-state icon="!" title="加载失败" text="{{error}}" action="重试" bind:action="loadSales" />
+      </view>
+
+      <view wx:elif="{{filtered.length}}" class="stack">
+        <view wx:for="{{filtered}}" wx:key="id" wx:for-item="sale" class="biz">
+          <view class="biz-head">
+            <view class="biz-media" data-id="{{sale.item.id}}" bindtap="goItem">
+              <image wx:if="{{sale.item.cover}}" src="{{sale.item.cover}}" mode="aspectFill" />
+              <view wx:else class="biz-media-fallback">{{sale.item.category}}</view>
+            </view>
+            <view class="biz-main">
+              <view class="biz-title">
+                <text class="biz-name" data-id="{{sale.item.id}}" bindtap="goItem">{{sale.item.title}}</text>
+                <text class="badge {{sale.item.status === 'active' ? '' : 'badge-plain'}}">{{sale.item.status === 'active' ? '在架' : sale.item.status === 'soldout' ? '已售罄' : '已下架'}}</text>
+                <text wx:if="{{sale.pendingCount}}" class="badge badge-warn">{{sale.pendingCount}} 条待审</text>
+              </view>
+              <view class="doc-meta">
+                <text>￥{{sale.item.priceText}}</text>
+                <text>库存 {{sale.item.stock}} / {{sale.item.qty}}</text>
+                <text>{{sale.item.category}}</text>
+                <text>{{sale.item.timeText}}</text>
+              </view>
+            </view>
+            <view wx:if="{{sale.item.status === 'active'}}" class="btn btn-sm btn-ghost" data-id="{{sale.item.id}}" bindtap="openDelist">下架</view>
+          </view>
+
+          <view class="biz-apps">
+            <view wx:if="{{!sale.applications.length}}" class="biz-empty">还没有人申请，分享给同学看看？</view>
+            <view wx:for="{{sale.applications}}" wx:key="id" wx:for-item="app" class="app-row">
+              <view class="avatar avatar-sm" style="background:{{app.buyerColor}}">{{app.buyerInitial}}</view>
+              <view class="app-main">
+                <view class="app-line">
+                  <text class="app-name">{{app.buyerName}}</text>
+                  <text class="app-qty">×{{app.qty}}</text>
+                  <text class="app-time">{{app.timeText}}</text>
+                  <text class="badge {{app.statusClass}}">{{app.statusText}}</text>
+                </view>
+                <view wx:if="{{app.note}}" class="app-note">“{{app.note}}”</view>
+                <view wx:if="{{app.status === 'rejected' && app.reason}}" class="app-note">拒绝理由：{{app.reason}}</view>
+              </view>
+              <view class="app-acts">
+                <block wx:if="{{app.status === 'pending'}}">
+                  <view class="btn btn-sm btn-ghost" data-id="{{app.id}}" data-action="reject" bindtap="openDecide">拒绝</view>
+                  <view class="btn btn-sm btn-primary" data-id="{{app.id}}" data-action="approve" bindtap="openDecide">同意</view>
+                </block>
+                <view
+                  wx:elif="{{app.status === 'approved' && app.orderId}}"
+                  class="btn btn-sm"
+                  data-order="{{app.orderId}}"
+                  bindtap="openChat"
+                >私信</view>
+                <text wx:else class="muted app-done">已结束</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <empty-state
+        wx:else
+        icon="▦"
+        title="{{filter === 'pending' ? '暂时没有待审批的申请' : '还没有发布闲置'}}"
+        text="{{filter === 'pending' ? '有同学申请时会出现在这里。' : '拍张照上架一件，AI 会帮你写描述。'}}"
+        action="发布闲置"
+        bind:action="goPublish"
+      />
+
+      <view class="foot">
+        <text>卖东西也要好好说话</text>
+        <text class="spacer"></text>
+        <text class="mono">MY BUSINESS</text>
+      </view>
+    </block>
+  </view>
+
+  <view class="mask {{decideOpen ? 'show' : ''}}" bindtap="closeDecide" catchtouchmove="noop"></view>
+  <view class="sheet {{decideOpen ? 'show' : ''}}">
+    <view wx:if="{{decideApp}}" class="sheet-body">
+      <view class="sheet-head">
+        <view class="grow">
+          <view class="sheet-title">{{decideAction === 'approve' ? '同意这笔申请' : '拒绝这笔申请'}}</view>
+          <view class="sheet-sub">{{decideItem.title}}</view>
+        </view>
+        <view class="sheet-close" bindtap="closeDecide">×</view>
+      </view>
+
+      <view class="doc decide-doc">
+        <view class="avatar avatar-lg" style="background:{{decideApp.buyerColor}}">{{decideApp.buyerInitial}}</view>
+        <view class="doc-main">
+          <view class="doc-title">
+            {{decideApp.buyerName}}
+            <text wx:if="{{decideApp.buyerClass}}" class="badge badge-plain">{{decideApp.buyerClass}}</text>
+          </view>
+          <view class="doc-meta">
+            <text>申请 {{decideApp.qty}} 件</text>
+            <text>金额 ￥{{decideApp.amountText}}</text>
+            <text>信誉 {{decideApp.repText}}</text>
+          </view>
+          <view wx:if="{{decideApp.note}}" class="doc-note">“{{decideApp.note}}”</view>
+        </view>
+      </view>
+
+      <view wx:if="{{decideAction === 'approve'}}" class="hint-text decide-hint">
+        同意后将生成订单，并从库存中扣减 {{decideApp.qty}} 件{{decideApp.qty >= decideItem.stock ? '，商品会售罄并自动下架' : ''}}。
+      </view>
+      <view wx:else class="field decide-reason">
+        <view class="label">拒绝理由 <text class="hint">选填，会通知买家</text></view>
+        <textarea
+          class="textarea"
+          value="{{rejectReason}}"
+          maxlength="120"
+          placeholder="例如：已经在别处出掉了 / 这个价格暂时不出"
+          placeholder-class="input-placeholder"
+          bindinput="onReasonInput"
+        />
+      </view>
+
+      <slide-confirm
+        id="decideSlide"
+        label="{{decideAction === 'approve' ? '滑动确认同意' : '滑动确认拒绝'}}"
+        busy-label="处理中…"
+        done-label="{{decideAction === 'approve' ? '已同意' : '已拒绝'}}"
+        tone="{{decideAction === 'reject' ? 'danger' : 'primary'}}"
+        busy="{{submitting}}"
+        bind:confirm="confirmDecide"
+      />
+    </view>
+  </view>
+
+  <view class="mask {{delistOpen ? 'show' : ''}}" bindtap="closeDelist" catchtouchmove="noop"></view>
+  <view class="sheet {{delistOpen ? 'show' : ''}}">
+    <view wx:if="{{delistItem}}">
+      <view class="sheet-head">
+        <view class="grow">
+          <view class="sheet-title">下架这件闲置？</view>
+          <view class="sheet-sub">{{delistItem.title}}</view>
+        </view>
+        <view class="sheet-close" bindtap="closeDelist">×</view>
+      </view>
+      <view class="hint-text delist-hint">下架后不会再出现在集市里，正在等待处理的申请会自动关闭并通知买家。</view>
+      <slide-confirm
+        id="delistSlide"
+        label="滑动确认下架"
+        busy-label="下架中…"
+        done-label="已下架"
+        tone="danger"
+        busy="{{delistSubmitting}}"
+        bind:confirm="confirmDelist"
+      />
+    </view>
+  </view>
+</view>

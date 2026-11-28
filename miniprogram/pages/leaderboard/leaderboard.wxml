@@ -1,0 +1,51 @@
+<view class="page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <view class="board-hero">
+      <view class="board-eyebrow">REPUTATION · TOP 8</view>
+      <view class="board-title">信誉排行榜</view>
+      <view class="board-sub">成交后买卖双方各评一次，评分写入信誉度；信誉越高，商品列表里越靠前。</view>
+    </view>
+
+    <view wx:if="{{loading}}" class="stack">
+      <view class="skel" style="height: 120rpx"></view>
+      <view class="skel" style="height: 120rpx"></view>
+      <view class="skel" style="height: 120rpx"></view>
+    </view>
+
+    <view wx:elif="{{error}}">
+      <empty-state icon="!" title="排行榜加载失败" text="{{error}}" action="重试" bind:action="loadBoard" />
+    </view>
+
+    <view wx:elif="{{users.length}}" class="rank-list">
+      <view wx:for="{{users}}" wx:key="id" class="rank-item {{index < 3 ? 'top' : ''}}">
+        <text class="rank-pos">{{item.rank < 10 ? '0' + item.rank : item.rank}}</text>
+        <view class="avatar avatar-lg" style="background:{{item.color || '#188a5a'}}">{{item.initial}}</view>
+        <view class="rank-who">
+          <view class="rank-name">
+            {{item.realName}}
+            <text class="badge badge-plain">{{item.className || '同学'}}</text>
+          </view>
+          <view class="rank-meta">
+            <text class="stars">{{item.starsText}}</text>
+            <text>{{item.repCount}} 次评价 · 在架 {{item.listed}} 件</text>
+          </view>
+        </view>
+        <view class="rank-point">
+          <text class="rank-score">{{item.repText}}</text>
+          <text class="rank-unit">信誉分</text>
+        </view>
+      </view>
+    </view>
+
+    <empty-state
+      wx:else
+      icon="★"
+      title="信誉榜还是空的"
+      text="完成第一笔交易并互相评分后，就会出现在这里。"
+      action="去逛集市"
+      bind:action="goHome"
+    />
+
+    <view class="board-note">共 {{users.length}} 位同学收到过评价 · 评分只能由成交双方各提交一次，提交后不可修改。</view>
+  </view>
+</view>

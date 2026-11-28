@@ -1,0 +1,83 @@
+<view class="page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <view wx:if="{{!user}}">
+      <empty-state
+        icon="✉"
+        title="登录后查看你的申请"
+        text="提交的购买申请和卖家的处理结果都在这里。"
+        action="登录 / 注册"
+        bind:action="goAuth"
+      />
+    </view>
+
+    <block wx:else>
+      <view class="section-head">
+        <view class="section-title"><text class="idx">申</text>我的申请</view>
+        <text class="sub">{{pendingCount}} 条等待回复</text>
+      </view>
+
+      <view wx:if="{{loading}}" class="stack">
+        <view class="skel" style="height: 260rpx"></view>
+        <view class="skel" style="height: 260rpx"></view>
+      </view>
+
+      <view wx:elif="{{error}}" class="stack">
+        <empty-state icon="!" title="加载失败" text="{{error}}" action="重试" bind:action="loadApplications" />
+      </view>
+
+      <view wx:elif="{{applications.length}}" class="stack">
+        <view
+          wx:for="{{applications}}"
+          wx:key="id"
+          class="doc app-doc {{item.status === 'approved' && !item.ack ? 'approved' : ''}}"
+        >
+          <view class="doc-media" data-id="{{item.item.id}}" bindtap="goItem">
+            <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" />
+            <view wx:else class="app-cover-fallback">{{item.item.category}}</view>
+          </view>
+          <view class="doc-main">
+            <view class="doc-title">
+              <text class="app-title" data-id="{{item.item.id}}" bindtap="goItem">{{item.itemTitle}}</text>
+              <text class="badge {{item.statusClass}}">{{item.statusText}}</text>
+            </view>
+            <view class="doc-meta">
+              <text>数量 {{item.qty}}</text>
+              <text>卖家 {{item.sellerName}}</text>
+              <text>{{item.timeText}}</text>
+              <text class="mono">￥{{item.priceText}}</text>
+            </view>
+            <view wx:if="{{item.note}}" class="doc-note">你的留言：{{item.note}}</view>
+            <view wx:if="{{item.status === 'rejected' && item.reason}}" class="doc-note">卖家说明：{{item.reason}}</view>
+            <view class="doc-actions">
+              <block wx:if="{{item.status === 'pending'}}">
+                <text class="app-wait">卖家处理后会通知你，请稍候。</text>
+              </block>
+              <block wx:elif="{{item.status === 'approved'}}">
+                <view class="btn btn-sm btn-primary" data-id="{{item.id}}" bindtap="ack">查看订单并进入我的购买</view>
+                <view wx:if="{{item.orderId}}" class="btn btn-sm" data-order="{{item.orderId}}" bindtap="openChat">私信卖家</view>
+              </block>
+              <block wx:else>
+                <view class="btn btn-sm" data-id="{{item.id}}" bindtap="ack">知道了</view>
+              </block>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <empty-state
+        wx:else
+        icon="✉"
+        title="没有进行中的申请"
+        text="看到喜欢的闲置，点开详情就能申请购买。"
+        action="去逛集市"
+        bind:action="goHome"
+      />
+
+      <view class="foot">
+        <text>同意的申请会进入「我的购买」</text>
+        <text class="spacer"></text>
+        <text class="mono">APPLICATIONS</text>
+      </view>
+    </block>
+  </view>
+</view>

@@ -1,0 +1,51 @@
+.guest {
+  padding-top: 40rpx;
+}
+.order-doc {
+  align-items: flex-start;
+}
+.order-title {
+  text-decoration: underline;
+  text-underline-offset: 4rpx;
+  text-decoration-color: var(--line);
+}
+.order-cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 24rpx;
+  color: var(--text-3);
+}
+.rate-stars {
+  display: flex;
+  justify-content: center;
+  gap: 20rpx;
+  margin: 8rpx 0 6rpx;
+}
+.rate-star {
+  font-size: 68rpx;
+  line-height: 1;
+  color: var(--line);
+  transition: transform 0.15s ease;
+}
+.rate-star.on {
+  color: var(--accent2);
+}
+.rate-star:active {
+  transform: scale(1.12);
+}
+.rate-text {
+  margin-bottom: 30rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--text-2);
+}
+.sheet .field {
+  margin-bottom: 24rpx;
+}
+.rate-hint {
+  margin-top: 16rpx;
+  text-align: center;
+}

@@ -1,0 +1,6 @@
+<view class="empty">
+  <view class="empty-ico">{{icon}}</view>
+  <view class="empty-title">{{title}}</view>
+  <view wx:if="{{text}}" class="empty-text">{{text}}</view>
+  <view wx:if="{{action}}" class="btn btn-primary" hover-class="hover" bindtap="onAction">{{action}}</view>
+</view>
