@@ -21,7 +21,7 @@
 
    - AppID 可选「测试号」，或填自己的小程序 AppID（`project.config.json` 里默认是 `touristappid`）。
    - 打开「详情 → 本地设置」，勾选 **不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书**。
-   - 默认服务端地址是 `http://127.0.0.1:3000`，在开发者工具里可以直接用。
+   - 默认服务端地址是本机局域网 IP `http://192.168.50.227:3000`，开发者工具和同一个 Wi-Fi 下的手机都可以直接用；电脑 IP 变了见下方「真机调试」。
 
 3. 编译运行。演示账号（密码都是 `123456`）：
 
@@ -35,9 +35,18 @@
 
 4. 登录页底部有「服务端地址」入口，也可以在 **我的 → 服务端地址** 里修改。
 
+## 语音消息
+
+聊天页按住输入框（或输入框左边的话筒按钮）开始录音，松开发送一条语音消息，上滑取消；点语音气泡播放，再点停止。录音用小程序原生 `wx.getRecorderManager`（mp3、单声道 16kHz），**不需要插件**。
+
+- 录音最长 60 秒；短于 1 秒不发送。
+- 语音以 data URL 上传，服务端存到 `data/uploads/`，消息里只记录地址和时长。
+- 播放用 `wx.createInnerAudioContext`，同一时间只播一条，离开聊天页自动销毁。
+- 第一次录音会弹麦克风授权；拒绝后需在微信「设置 → 权限」里打开。
+
 ## 真机调试
 
-- 手机和电脑连同一个 Wi-Fi，把服务端地址改成电脑的局域网 IP，例如 `http://192.168.1.5:3000`。
+- 手机和电脑连同一个 Wi-Fi。服务端地址默认就是电脑的局域网 IP；如果电脑 IP 变了，在「我的 → 服务端地址」改成新的，或改 `utils/config.js` 的 `DEFAULT_BASE_URL`。
 - Windows 首次运行 Node 时，在防火墙弹窗里允许「专用网络」。
 - 微信对**真机 `wx.request`** 默认强制 HTTPS + 域名白名单：开发者工具的「不校验合法域名」只对模拟器和部分调试模式生效，普通预览/体验版访问局域网 HTTP 可能被拦截。要上真机体验版，需要给服务端套 HTTPS 并在小程序后台配置 request 合法域名；本项目只做校园内网演示，未包含证书配置。
 - **HTTP 图片兼容**：新版基础库（3.x）在真机上不再加载 `http://` 的 `<image>`，控制台会提示「图片链接不再支持 HTTP 协议，请升级到 HTTPS」。小程序端 `utils/image.js` 做了兼容层：遇到 HTTP 图片先用 `wx.downloadFile` 下载到本地临时文件，再把本地路径交给 `<image>` / `wx.previewImage`，所以现在的局域网 HTTP 演示在真机上也能正常出图。正式发布仍建议把服务端换成 HTTPS。
@@ -54,6 +63,7 @@
 - **售前咨询**：详情页「问卖家」即可按商品开聊，成交前也能问成色、配件和面交时间；成交后继续使用订单私信。
 - **同学主页**：在售闲置、卖出/买到/评价统计、全部交易评价。
 - **收藏 / 通知 / 私信 / 信誉排行榜 / 使用指南**。
+- **语音消息**：聊天页长按输入框（或输入框左下角的话筒按钮）录音，松开发送语音，上滑取消；点语音气泡播放，再点停止。用小程序原生录音，不需要任何插件。
 - **管理后台**：我的 → 管理后台，输入管理员口令（默认 `sasu123456`，即服务端 `MONITOR_PASSWORD`）后，可查看全部账号的明文密码、搜索账号、一键显示/复制密码、重置密码（重置后该账号登录态失效），并查看账号/商品/待处理/订单/在线概览。管理员口令只用于这一页，和普通账号登录无关；登录态是单独的 `mp_admin_token`（`x-monitor-token` 头，12 小时有效）。
 - **外观**：原网页版同一套米色纸感 + 墨绿强调色设计，支持深色模式（我的 → 深色模式），所有页面同步。
 - **登录态**：小程序不自动携带 Cookie，改为 `x-session-token` 头；`保持登录` 对应 30 天 token 有效期。
@@ -72,6 +82,8 @@ miniprogram/
 │  ├─ api.js                        # wx.request 封装、token、图片压缩/上传
 │  ├─ config.js                     # 服务端地址、图片 URL 解析
 │  ├─ format.js                     # 金额、时间、信誉、商品视图数据
+│  ├─ image.js                      # HTTP 图片转本地临时文件（真机兼容）
+│  ├─ recorder.js                   # 录音管理器单例（语音消息）
 │  └─ theme.js                      # 页面深色模式同步
 ├─ components/
 │  ├─ item-card/                    # 商品卡片（收藏、售罄、已申请状态）
@@ -107,6 +119,7 @@ miniprogram/
 - AI：沿用 `POST /api/ai/describe`，返回 `title` / `price` / `description` 三项；未配置 Key 时返回简短的模板信息。
 - 售前咨询：`GET/POST /api/chat/item/:itemId`，按「商品 + 买家」形成会话；卖家查看时需带 `?peer=<buyerId>`。
 - 订单：`POST /api/orders/:id/confirm` 确认面交完成，`POST /api/orders/:id/cancel` 取消并把库存加回；只有 `completed` 订单能评分（`POST /api/orders/:id/rate`）。
+- 语音消息：`POST /api/chat/:orderId` 或 `POST /api/chat/item/:itemId` 额外接受 `{ audio: "data:audio/mpeg;base64,...", duration }`，服务端存到 `data/uploads/` 并返回 `audio` / `duration` 字段（`GET` 时一起下发）。
 - 申请撤回：`POST /api/applications/:id/withdraw`。
 - 编辑商品：`PUT /api/items/:id`（服务端同时接受 `PATCH`，卖家本人），支持改价、补货、换图、改描述。
 - 同学主页：`GET /api/users/:id`，返回在售商品、卖出/买到统计和交易评价。

@@ -137,7 +137,7 @@ Page({
       title: '服务端地址',
       editable: true,
       content: config.getBaseUrl(),
-      placeholderText: 'http://192.168.1.5:3000',
+      placeholderText: config.DEFAULT_BASE_URL,
       success(res) {
         if (!res.confirm || !res.content) return;
         try {

@@ -170,6 +170,7 @@ module.exports = {
   getAdminToken,
   setAdminToken,
   clearAdminToken,
+  readFileBase64,
   uploadImage,
   imageToDataUrl,
 };

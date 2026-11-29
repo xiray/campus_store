@@ -1,5 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const config = require('../../utils/config');
+const recorder = require('../../utils/recorder');
 const themeUtil = require('../../utils/theme');
 
 function decorateOrder(o) {
@@ -43,6 +45,9 @@ function decorateMessages(list) {
       timeText: fmt.clock(m.at),
       fromInitial: fmt.initial(m.from),
       fromColor: (m.from && m.from.color) || '#188a5a',
+      audioSrc: m.audio ? config.resolveImage(m.audio) : '',
+      durationText: m.audio ? Math.max(1, Math.round(Number(m.duration) || 1)) + '″' : '',
+      playing: false,
     })
   );
 }
@@ -63,16 +68,24 @@ Page({
     input: '',
     intoView: '',
     sending: false,
+    voiceOn: false,
+    voiceSeconds: 0,
+    voiceCancel: false,
+    playingId: '',
   },
 
   onLoad(options) {
     const itemId = (options && options.item) || '';
+    this._recording = false;
+    this._voiceCancelled = false;
     this.setData({
       id: (options && options.id) || '',
       itemId,
       peerId: (options && options.peer) || '',
       mode: itemId ? 'item' : 'order',
     });
+    this.initRecorder();
+    this.initAudio();
   },
 
   onShow() {
@@ -87,10 +100,17 @@ Page({
 
   onHide() {
     this.stopPoll();
+    this.cancelVoice();
   },
 
   onUnload() {
     this.stopPoll();
+    this.cancelVoice();
+    recorder.unbind();
+    if (this._audio) {
+      this._audio.destroy();
+      this._audio = null;
+    }
   },
 
   startPoll() {
@@ -140,6 +160,198 @@ Page({
   onInput(e) {
     this.setData({ input: e.detail.value });
   },
+
+  /* ---------------- 语音消息（长按录音，松开发送） ---------------- */
+
+  initRecorder() {
+    this._recorder = recorder.get();
+    recorder.bind(
+      (res) => this.handleRecordStop(res),
+      (err) => this.handleRecordError(err)
+    );
+  },
+
+  initAudio() {
+    const audio = wx.createInnerAudioContext();
+    audio.obeyMuteSwitch = false;
+    audio.onEnded(() => this.clearPlaying());
+    audio.onStop(() => this.clearPlaying());
+    audio.onError(() => {
+      this.clearPlaying();
+      wx.showToast({ title: '语音播放失败', icon: 'none' });
+    });
+    this._audio = audio;
+  },
+
+  startVoice(e) {
+    if (!this.data.user) return this.goAuth();
+    const session = this.data.order;
+    if (!session || session.canChat === false) return;
+    if (this._recording) return;
+    this._recording = true;
+    this._voiceCancelled = false;
+    const t = e && e.touches && e.touches[0];
+    this._voiceStartY = t ? t.clientY : 0;
+    this.setData({ voiceOn: true, voiceCancel: false, voiceSeconds: 0 });
+    this._voiceStartedAt = Date.now();
+    this.clearVoiceTimer();
+    this._voiceTimer = setInterval(() => {
+      const sec = Math.min(60, Math.floor((Date.now() - this._voiceStartedAt) / 1000));
+      if (sec !== this.data.voiceSeconds) this.setData({ voiceSeconds: sec });
+    }, 400);
+    try {
+      (this._recorder || recorder.get()).start({
+        duration: 60000,
+        sampleRate: 16000,
+        numberOfChannels: 1,
+        encodeBitRate: 48000,
+        format: 'mp3',
+      });
+    } catch (err) {
+      this.clearVoiceTimer();
+      this._recording = false;
+      this.setData({ voiceOn: false, voiceCancel: false, voiceSeconds: 0 });
+      wx.showToast({ title: '录音启动失败，请检查麦克风权限', icon: 'none' });
+    }
+  },
+
+  stopVoice(cancel) {
+    if (!this._recording) return;
+    this._recording = false;
+    this._voiceCancelled = !!cancel;
+    try {
+      if (this._recorder) this._recorder.stop();
+    } catch (e) {}
+  },
+
+  cancelVoice() {
+    if (!this._recording) return;
+    this._recording = false;
+    this._voiceCancelled = true;
+    this.clearVoiceTimer();
+    this.setData({ voiceOn: false, voiceCancel: false, voiceSeconds: 0 });
+    try {
+      if (this._recorder) this._recorder.stop();
+    } catch (e) {}
+  },
+
+  clearVoiceTimer() {
+    if (this._voiceTimer) {
+      clearInterval(this._voiceTimer);
+      this._voiceTimer = null;
+    }
+  },
+
+  handleRecordStop(res) {
+    this.clearVoiceTimer();
+    const cancelled = !!this._voiceCancelled;
+    const durationMs = Number(res && res.duration) || 0;
+    const tempPath = (res && res.tempFilePath) || '';
+    this._recording = false;
+    this._voiceCancelled = false;
+    this.setData({ voiceOn: false, voiceCancel: false, voiceSeconds: 0 });
+    if (cancelled) return;
+    if (!tempPath || durationMs < 800) {
+      wx.showToast({ title: '说话时间太短', icon: 'none' });
+      return;
+    }
+    this.sendVoice(tempPath, Math.max(1, Math.min(60, Math.round(durationMs / 1000))));
+  },
+
+  handleRecordError(err) {
+    this.clearVoiceTimer();
+    this._recording = false;
+    this._voiceCancelled = false;
+    this.setData({ voiceOn: false, voiceCancel: false, voiceSeconds: 0 });
+    const msg = String((err && err.errMsg) || '');
+    const denied = /auth|permission|deny/i.test(msg);
+    wx.showToast({ title: denied ? '需要麦克风权限，请在设置里打开' : '录音失败，请重试', icon: 'none' });
+  },
+
+  async sendVoice(filePath, seconds) {
+    const session = this.data.order;
+    if (!session) return;
+    try {
+      wx.showToast({ title: '发送语音…', icon: 'none', duration: 800 });
+      const base64 = await api.readFileBase64(filePath);
+      const payload = { audio: 'data:audio/mpeg;base64,' + base64, duration: seconds };
+      if (this.data.mode === 'item') {
+        if (session.role === 'seller') payload.buyerId = this.data.peerId;
+        await api.post('/api/chat/item/' + this.data.itemId, payload);
+      } else {
+        await api.post('/api/chat/' + this.data.id, payload);
+      }
+      await this.loadChat(true);
+      getApp().loadNotices().catch(() => {});
+    } catch (e) {
+      wx.showToast({ title: e.message || '语音发送失败', icon: 'none' });
+    }
+  },
+
+  playVoice(e) {
+    const id = e.currentTarget.dataset.id;
+    const src = e.currentTarget.dataset.src;
+    if (!src) return;
+    if (this._playingId === id) {
+      if (this._audio) this._audio.stop();
+      return;
+    }
+    if (!this._audio) this.initAudio();
+    this._audio.stop();
+    this._audio.src = src;
+    this._audio.play();
+    this._playingId = id;
+    this.setData({
+      playingId: id,
+      messages: this.data.messages.map((m) => Object.assign({}, m, { playing: m.id === id })),
+    });
+  },
+
+  clearPlaying() {
+    this._playingId = '';
+    if (!this.data.playingId) return;
+    this.setData({
+      playingId: '',
+      messages: this.data.messages.map((m) => (m.playing ? Object.assign({}, m, { playing: false }) : m)),
+    });
+  },
+
+  onVoiceStart(e) {
+    this.startVoice(e);
+  },
+
+  onVoiceMove(e) {
+    if (!this._recording) return;
+    const t = e.touches && e.touches[0];
+    if (!t || !this._voiceStartY) return;
+    const cancel = this._voiceStartY - t.clientY > 60;
+    if (cancel !== this.data.voiceCancel) this.setData({ voiceCancel: cancel });
+  },
+
+  onVoiceEnd() {
+    if (!this._recording) return;
+    this.stopVoice(this.data.voiceCancel);
+  },
+
+  onVoiceCancel() {
+    this.stopVoice(true);
+  },
+
+  onInputLongPress(e) {
+    // 输入框有文字时长按是选择文本，不抢这个手势
+    if (this.data.input) return;
+    this.startVoice(e);
+  },
+
+  onInputVoiceEnd() {
+    if (this._recording) this.stopVoice(this.data.voiceCancel);
+  },
+
+  onInputVoiceMove(e) {
+    if (this._recording) this.onVoiceMove(e);
+  },
+
+  noop() {},
 
   async send() {
     const text = (this.data.input || '').trim();

@@ -41,7 +41,24 @@
       <view wx:for="{{messages}}" wx:key="id" id="msg-{{item.id}}" class="msg {{item.mine ? 'mine' : ''}}">
         <view wx:if="{{!item.mine}}" class="avatar avatar-sm" style="background:{{item.fromColor}}">{{item.fromInitial}}</view>
         <view class="bubble-wrap">
-          <view class="bubble">{{item.text}}</view>
+          <view wx:if="{{!item.audio}}" class="bubble">{{item.text}}</view>
+          <view
+            wx:else
+            class="bubble voice-bubble {{item.playing ? 'on' : ''}}"
+            data-id="{{item.id}}"
+            data-src="{{item.audioSrc}}"
+            bindtap="playVoice"
+          >
+            <text class="voice-play">{{item.playing ? '❚❚' : '▶'}}</text>
+            <view class="voice-wave">
+              <view class="vw-bar vw1"></view>
+              <view class="vw-bar vw2"></view>
+              <view class="vw-bar vw3"></view>
+              <view class="vw-bar vw4"></view>
+              <view class="vw-bar vw5"></view>
+            </view>
+            <text class="voice-dur">{{item.durationText}}</text>
+          </view>
           <view class="msg-time">{{item.timeText}}</view>
         </view>
       </view>
@@ -49,6 +66,16 @@
     </scroll-view>
 
     <view wx:if="{{order.canChat}}" class="chat-input-bar">
+      <view
+        class="voice-btn {{voiceOn ? 'on' : ''}}"
+        hover-class="voice-btn-hover"
+        catchtouchstart="onVoiceStart"
+        catchtouchmove="onVoiceMove"
+        catchtouchend="onVoiceEnd"
+        catchtouchcancel="onVoiceCancel"
+      >
+        <text class="voice-ico">🎤</text>
+      </view>
       <input
         class="chat-input"
         value="{{input}}"
@@ -59,11 +86,28 @@
         cursor-spacing="24"
         bindinput="onInput"
         bindconfirm="send"
+        bindlongpress="onInputLongPress"
+        bindtouchmove="onInputVoiceMove"
+        bindtouchend="onInputVoiceEnd"
       />
       <view class="send-btn {{input ? 'on' : ''}}" hover-class="hover" bindtap="send">{{sending ? '…' : '发送'}}</view>
     </view>
     <view wx:else class="chat-closed">这件闲置已经结束，无法继续发送新消息。</view>
   </block>
+
+  <view wx:if="{{voiceOn}}" class="voice-overlay" catchtouchmove="noop">
+    <view class="voice-panel {{voiceCancel ? 'cancel' : ''}}">
+      <view class="voice-bars">
+        <view class="voice-bar b1"></view>
+        <view class="voice-bar b2"></view>
+        <view class="voice-bar b3"></view>
+        <view class="voice-bar b4"></view>
+        <view class="voice-bar b5"></view>
+      </view>
+      <view class="voice-status">{{voiceCancel ? '松开取消' : '正在录音 ' + voiceSeconds + '″'}}</view>
+      <view class="voice-tip">{{voiceCancel ? '已标记取消' : '松开发送 · 上滑取消'}}</view>
+    </view>
+  </view>
 
   <view wx:elif="{{loading}}" class="wrap">
     <view class="skel" style="height: 300rpx; margin-top: 40rpx"></view>

@@ -347,7 +347,9 @@ function messageView(m, viewer) {
     orderId: m.orderId || null,
     itemId: m.itemId || null,
     buyerId: m.buyerId || null,
-    text: m.text,
+    text: m.text || '',
+    audio: m.audio || '',
+    duration: m.duration || 0,
     at: m.createdAt,
     from: publicUser(from),
     mine: !!viewer && m.fromId === viewer.id,
@@ -396,6 +398,32 @@ function saveDataURL(data) {
   if (buf.length > 6 * 1024 * 1024) throw new HttpError(413, '单张图片不能超过 6MB');
   const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
   const name = `${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(store.UPLOAD_DIR, name), buf);
+  return '/uploads/' + name;
+}
+
+/* 聊天语音：小程序录音后以 data:audio/...;base64 上传 */
+const AUDIO_RE = /^data:audio\/(mpeg|mp3|mp4|m4a|aac|wav|x-wav|webm|ogg);base64,([A-Za-z0-9+/=\s]+)$/;
+const AUDIO_EXT = {
+  mpeg: 'mp3',
+  mp3: 'mp3',
+  mp4: 'm4a',
+  m4a: 'm4a',
+  aac: 'aac',
+  wav: 'wav',
+  'x-wav': 'wav',
+  webm: 'webm',
+  ogg: 'ogg',
+};
+
+function saveAudioDataURL(data) {
+  const m = AUDIO_RE.exec(String(data || ''));
+  if (!m) throw new HttpError(400, '语音数据无效');
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.length) throw new HttpError(400, '语音数据为空');
+  if (buf.length > 8 * 1024 * 1024) throw new HttpError(413, '一条语音不能超过 8MB');
+  const ext = AUDIO_EXT[m[1]] || 'mp3';
+  const name = `voice-${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
   fs.writeFileSync(path.join(store.UPLOAD_DIR, name), buf);
   return '/uploads/' + name;
 }
@@ -1264,7 +1292,8 @@ async function api(req, res, url) {
     const s = requireUser(req);
     const body = await readJSON(req);
     const text = str(body.text, 500);
-    if (!text) throw new HttpError(400, '说点什么吧');
+    const wantsAudio = !!body.audio;
+    if (!text && !wantsAudio) throw new HttpError(400, '说点什么吧');
     const item = db().items.find((i) => i.id === m[1]);
     if (!item) throw new HttpError(404, '商品不存在或已被删除');
     const isSeller = s.user.id === item.sellerId;
@@ -1275,6 +1304,8 @@ async function api(req, res, url) {
     const exists = db().messages.some((x) => x.itemId === item.id && x.buyerId === buyerId && !x.orderId);
     if (isSeller && !exists) throw new HttpError(404, '这位买家还没有发来消息');
     if (!exists && item.status !== 'active') throw new HttpError(409, '这件闲置已经结束了，无法发起咨询');
+    const audio = wantsAudio ? saveAudioDataURL(body.audio) : '';
+    const duration = Math.max(0, Math.min(120, Math.round(Number(body.duration) || 0)));
     const msg = {
       id: 'm' + store.next('msg'),
       itemId: item.id,
@@ -1283,15 +1314,20 @@ async function api(req, res, url) {
       text,
       createdAt: Date.now(),
     };
+    if (audio) {
+      msg.audio = audio;
+      msg.duration = duration;
+    }
     db().messages.push(msg);
     const otherId = isSeller ? buyerId : item.sellerId;
-    notify(otherId, 'chat', `${s.user.realName}：${text.slice(0, 40)}${text.length > 40 ? '…' : ''}`, {
+    const preview = audio ? '发来一条语音' : `${text.slice(0, 40)}${text.length > 40 ? '…' : ''}`;
+    notify(otherId, 'chat', `${s.user.realName}：${preview}`, {
       link: 'chat',
       itemId: item.id,
       buyerId,
     });
     store.save();
-    pushLog('chat', s.user, `${s.user.realName} 在《${item.title}》下发了条咨询`);
+    pushLog('chat', s.user, `${s.user.realName} 在《${item.title}》下发了条${audio ? '语音' : '咨询'}`);
     return json(res, 201, { ok: true, message: messageView(msg, s.user) });
   }
 
@@ -1312,21 +1348,29 @@ async function api(req, res, url) {
     const s = requireUser(req);
     const body = await readJSON(req);
     const text = str(body.text, 500);
+    const wantsAudio = !!body.audio;
     const order = db().orders.find((o) => o.id === m[1]);
     if (!order) throw new HttpError(404, '会话不存在');
     if (order.buyerId !== s.user.id && order.sellerId !== s.user.id) throw new HttpError(403, '你不在这个会话里');
-    if (!text) throw new HttpError(400, '说点什么吧');
+    if (!text && !wantsAudio) throw new HttpError(400, '说点什么吧');
+    const audio = wantsAudio ? saveAudioDataURL(body.audio) : '';
+    const duration = Math.max(0, Math.min(120, Math.round(Number(body.duration) || 0)));
     const msg = { id: 'm' + store.next('msg'), orderId: order.id, fromId: s.user.id, text, createdAt: Date.now() };
+    if (audio) {
+      msg.audio = audio;
+      msg.duration = duration;
+    }
     db().messages.push(msg);
     const otherId = order.buyerId === s.user.id ? order.sellerId : order.buyerId;
     const item = db().items.find((i) => i.id === order.itemId);
-    notify(otherId, 'chat', `${s.user.realName}：${text.slice(0, 40)}${text.length > 40 ? '…' : ''}`, {
+    const preview = audio ? '发来一条语音' : `${text.slice(0, 40)}${text.length > 40 ? '…' : ''}`;
+    notify(otherId, 'chat', `${s.user.realName}：${preview}`, {
       link: 'chat',
       orderId: order.id,
       itemId: item ? item.id : null,
     });
     store.save();
-    pushLog('chat', s.user, `${s.user.realName} 在《${item ? item.title : '会话'}》里发了条私信`);
+    pushLog('chat', s.user, `${s.user.realName} 在《${item ? item.title : '会话'}》里发了条${audio ? '语音' : '私信'}`);
     return json(res, 201, { ok: true, message: messageView(msg, s.user) });
   }
 
@@ -1603,6 +1647,12 @@ const MIME = {
   '.gif': 'image/gif',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.wav': 'audio/wav',
+  '.webm': 'audio/webm',
+  '.ogg': 'audio/ogg',
 };
 
 function sendFile(res, absPath, ext) {
