@@ -96,7 +96,7 @@
         wx:else
         icon="▦"
         title="{{filter === 'pending' ? '暂时没有待审批的申请' : '还没有发布闲置'}}"
-        text="{{filter === 'pending' ? '有同学申请时会出现在这里。' : '拍张照上架一件，AI 会帮你写描述。'}}"
+        text="{{filter === 'pending' ? '有同学申请时会出现在这里。' : '拍张照上架一件，AI 会帮你填好名称、价格和描述。'}}"
         action="发布闲置"
         bind:action="goPublish"
       />

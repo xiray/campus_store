@@ -102,8 +102,13 @@
   align-items: center;
   gap: 16rpx;
 }
-.condition-slider {
+.condition-slider-wrap {
   flex: 1;
+  min-width: 0;
+  padding: 8rpx 0;
+}
+.condition-slider {
+  width: 100%;
   margin: 0;
 }
 .condition-value {

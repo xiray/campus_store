@@ -95,7 +95,7 @@ Page({
         im.path === path ? Object.assign({}, im, { url, loading: false }) : im
       );
       this.setData({ images });
-      if (images[0] && images[0].path === path && !this.data.description.trim()) this.runAI();
+      if (images[0] && images[0].path === path && !this.data.description.trim()) this.runAI(false);
     } catch (e) {
       const images = this.data.images.map((im) =>
         im.path === path ? Object.assign({}, im, { loading: false, failed: true }) : im
@@ -123,11 +123,15 @@ Page({
 
   /* ---------------- AI ---------------- */
 
-  async runAI() {
+  onAiTap() {
+    this.runAI(true);
+  },
+
+  async runAI(overwrite) {
     if (this.data.aiBusy) return;
     const first = this.data.images[0];
     if (!first) return wx.showToast({ title: '先上传一张商品图片', icon: 'none' });
-    this.setData({ aiBusy: true, aiState: '正在看图片、写描述…' });
+    this.setData({ aiBusy: true, aiState: '正在看图片，生成名称、价格和描述…' });
     try {
       const image = await api.imageToDataUrl(first.path);
       const r = await api.post('/api/ai/describe', {
@@ -136,15 +140,30 @@ Page({
         category: this.data.category,
         condition: this.data.condition,
       });
-      if (r.description) this.setData({ description: r.description });
-      let state = '已生成描述，可以直接修改';
+      if (r.reason === 'blocked' || r.blocked) {
+        const msg = r.error || '这个内容不能发布，请换一件合规的闲置';
+        this.setData({ aiState: msg });
+        wx.showToast({ title: msg, icon: 'none' });
+        return;
+      }
+      const patch = {};
+      const hasTitle = !!(this.data.title || '').trim();
+      const hasPrice = !!String(this.data.price || '').trim();
+      const hasDesc = !!(this.data.description || '').trim();
+      if ((overwrite || !hasTitle) && r.title) patch.title = r.title;
+      if ((overwrite || !hasPrice) && r.price != null) patch.price = String(r.price);
+      if ((overwrite || !hasDesc) && r.description) patch.description = r.description;
+      this.setData(patch);
+
+      let state = '已生成名称、价格和描述，可以直接修改';
       if (!r.ok) {
-        if (r.reason === 'unconfigured') state = 'AI 未配置，已用模板描述，可自行修改';
-        else state = 'AI 暂时不可用，已用模板描述';
+        if (r.reason === 'unconfigured') state = 'AI 未配置，已用模板生成，可自行修改';
+        else if (r.reason === 'unclear') state = '图片不太清晰，已用模板生成，可自行修改';
+        else state = 'AI 暂时不可用，已用模板生成，可自行修改';
       }
       this.setData({ aiState: state });
     } catch (e) {
-      this.setData({ aiState: 'AI 调用失败，可以自己写描述' });
+      this.setData({ aiState: 'AI 调用失败，可以先自己填写' });
     } finally {
       this.setData({ aiBusy: false });
     }
@@ -158,7 +177,7 @@ Page({
 
   onTitleBlur() {
     if (!this.data.description.trim() && this.data.images.length && !this.data.aiBusy) {
-      this.runAI();
+      this.runAI(false);
     }
   },
 

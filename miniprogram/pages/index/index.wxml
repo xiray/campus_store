@@ -4,7 +4,7 @@
       <view class="hero-glow"></view>
       <view class="hero-eyebrow"><view class="pulse"></view>校园闲置 · 同校面交</view>
       <view class="hero-title">让闲置，<text class="em">再遇见</text>。</view>
-      <view class="hero-sub">拾集只属于本校同学。拍张照上架，AI 帮你写描述；申请、审批、私信、评分，都在同一个地方完成。</view>
+      <view class="hero-sub">拾集只属于本校同学。拍张照上架，AI 帮你填好名称、价格和描述；申请、审批、私信、评分，都在同一个地方完成。</view>
 
       <view class="search">
         <text class="search-ico">⌕</text>

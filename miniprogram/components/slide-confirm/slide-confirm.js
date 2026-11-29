@@ -22,7 +22,10 @@ Component({
     attached() {
       const info = wx.getSystemInfoSync();
       const unit = info.windowWidth / 750;
-      this.setData({ padPx: 4 * unit, knobPx: 84 * unit });
+      const knobPx = 84 * unit;
+      // 兜底宽度：真机上 selectorQuery 偶尔拿不到宽度时，保证仍然能拖动
+      this.fallbackMax = Math.max(120, Math.round(info.windowWidth - 216 * unit));
+      this.setData({ padPx: 4 * unit, knobPx });
     },
     ready() {
       this.measure();
@@ -35,15 +38,21 @@ Component({
     },
   },
   methods: {
+    ensureMax() {
+      if (this.data.max) return this.data.max;
+      const fallback = this.fallbackMax || 200;
+      this.setData({ max: fallback });
+      return fallback;
+    },
     measure() {
       const self = this;
       wx.createSelectorQuery()
         .in(this)
         .select('.sc-track')
         .boundingClientRect((rect) => {
-          if (!rect) return;
+          if (!rect || !rect.width) return;
           const max = Math.max(0, rect.width - self.data.knobPx - self.data.padPx * 2);
-          self.setData({ max });
+          if (max) self.setData({ max });
         })
         .exec();
     },
@@ -55,16 +64,17 @@ Component({
     },
     onStart(e) {
       if (this.data.disabled || this.data.busy || this.data.done) return;
-      if (!this.data.max) this.measure();
+      this.ensureMax();
       this.startX = e.touches[0].clientX;
       this.startLeft = this.data.left;
       this.setData({ dragging: true });
     },
     onMove(e) {
       if (!this.data.dragging) return;
+      const max = this.data.max || this.fallbackMax || 200;
       const dx = e.touches[0].clientX - this.startX;
-      const left = Math.max(0, Math.min(this.data.max, this.startLeft + dx));
-      this.setData({ left, textLight: left > this.data.max * 0.44 });
+      const left = Math.max(0, Math.min(max, this.startLeft + dx));
+      this.setData({ left, textLight: left > max * 0.44 });
     },
     onEnd() {
       if (!this.data.dragging) return;

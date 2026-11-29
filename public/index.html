@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f5f0">
+<title>拾集 · API 运行中</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23188a5a'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3E%E6%8B%BE%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f7f5f0;
+    --bg-tint: #efece3;
+    --surface: #ffffff;
+    --text: #1c2320;
+    --text-2: #5c6763;
+    --text-3: #8b958f;
+    --line: #e4ded2;
+    --accent: #188a5a;
+    --accent-soft: #e4f3ea;
+    --accent-ink: #0c5a3a;
+    --danger: #c94f3d;
+    --mono: "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1412;
+      --bg-tint: #131a17;
+      --surface: #171d1a;
+      --text: #e9eeeb;
+      --text-2: #9aa8a2;
+      --text-3: #6f7d77;
+      --line: #2a342f;
+      --accent: #3ecf8e;
+      --accent-soft: #15291f;
+      --accent-ink: #8fe6bd;
+      --danger: #f07b68;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 32px 20px;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(circle at 18% 0%, var(--accent-soft), transparent 42%),
+      radial-gradient(circle at 88% 100%, var(--bg-tint), transparent 45%),
+      var(--bg);
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    width: min(560px, 100%);
+    padding: 34px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--surface);
+    box-shadow: 0 28px 70px -34px rgba(28, 35, 32, .4);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .mark {
+    flex: none;
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    border-radius: 18px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2.5px;
+    color: var(--accent-ink);
+  }
+  h1 {
+    margin: 2px 0 0;
+    font-size: clamp(21px, 4.6vw, 27px);
+    line-height: 1.25;
+    letter-spacing: -0.5px;
+  }
+  .lead {
+    margin: 20px 0 0;
+    color: var(--text-2);
+    font-size: 14px;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 24px;
+    padding: 13px 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg);
+    font-size: 14px;
+  }
+  .status .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--text-3);
+    box-shadow: 0 0 0 0 transparent;
+    animation: pulse 1.6s infinite;
+  }
+  .status.ok .dot { background: var(--accent); }
+  .status.err .dot { background: var(--danger); animation: none; }
+  .status b { font-weight: 700; }
+  .status .latency {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(24, 138, 90, 0); }
+    50% { box-shadow: 0 0 0 6px rgba(24, 138, 90, .12); }
+  }
+  dl {
+    margin: 22px 0 0;
+    border-top: 1px solid var(--line);
+  }
+  dl > div {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  dt {
+    flex: none;
+    width: 76px;
+    color: var(--text-3);
+    font-size: 12.5px;
+  }
+  dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+  code {
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: .92em;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    margin-top: 24px;
+  }
+  button {
+    appearance: none;
+    padding: 10px 20px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  @media (prefers-color-scheme: dark) {
+    button { color: #08120d; }
+  }
+  button:hover { filter: brightness(1.06); }
+  button:active { transform: scale(.97); }
+  .hint {
+    flex: 1;
+    min-width: 220px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  footer {
+    margin-top: 26px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 1px;
+    color: var(--text-3);
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="brand">
+    <div class="mark">拾</div>
+    <div>
+      <div class="eyebrow">CAMPUS LOOP · API</div>
+      <h1>拾集服务端在运行</h1>
+    </div>
+  </div>
+
+  <p class="lead">微信小程序的数据接口已就绪。这里只是一个极简状态页，原来的网页版已经移除。</p>
+
+  <div class="status" id="status">
+    <span class="dot"></span>
+    <b id="statusText">正在检测…</b>
+    <span class="latency" id="latency"></span>
+  </div>
+
+  <dl>
+    <div><dt>接口地址</dt><dd id="apiBase">—</dd></div>
+    <div><dt>服务时间</dt><dd id="serverTime">—</dd></div>
+    <div><dt>小程序</dt><dd><code>miniprogram/</code>（微信开发者工具导入）</dd></div>
+  </dl>
+
+  <div class="actions">
+    <button type="button" id="recheck">重新检测</button>
+    <span class="hint">完整界面在小程序里；服务没启动时小程序会提示连不上服务器。</span>
+  </div>
+
+  <footer>拾集 · 校园二手集市 · <span id="year"></span></footer>
+</main>
+
+<script>
+  const base = location.origin;
+  const statusEl = document.getElementById('status');
+  const statusText = document.getElementById('statusText');
+  const latency = document.getElementById('latency');
+  const serverTime = document.getElementById('serverTime');
+  document.getElementById('apiBase').textContent = base + '/api';
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  async function check() {
+    statusEl.className = 'status';
+    statusText.textContent = '正在检测…';
+    latency.textContent = '';
+    const started = performance.now();
+    try {
+      const res = await fetch(base + '/api/health', { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error('HTTP ' + res.status);
+      statusEl.className = 'status ok';
+      statusText.textContent = 'API 正常';
+      latency.textContent = Math.round(performance.now() - started) + ' ms';
+      serverTime.textContent = new Date(data.time).toLocaleString('zh-CN', { hour12: false });
+    } catch (err) {
+      statusEl.className = 'status err';
+      statusText.textContent = 'API 无响应';
+      latency.textContent = '';
+      serverTime.textContent = '—';
+    }
+  }
+
+  document.getElementById('recheck').addEventListener('click', check);
+  check();
+</script>
+</body>
+</html>

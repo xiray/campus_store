@@ -3,7 +3,7 @@
     <empty-state
       icon="＋"
       title="发布闲置需要先登录"
-      text="登录后就能拍照上架，AI 会帮你把描述写好。"
+      text="登录后就能拍照上架，AI 会帮你填好名称、价格和描述。"
       action="去登录 / 注册"
       bind:action="goAuth"
     />
@@ -14,7 +14,7 @@
     <view class="wrap">
       <view class="section-head">
         <view class="section-title"><text class="idx">卖</text>发布闲置</view>
-        <text class="sub">一图一价，AI 写描述</text>
+        <text class="sub">一图一价，AI 填信息</text>
       </view>
 
       <view class="panel">
@@ -38,7 +38,7 @@
           </view>
 
           <view class="field">
-            <view class="label">商品名称</view>
+            <view class="label">商品名称 <text class="hint">上传首图后 AI 会自动填写，可修改</text></view>
             <input
               class="input"
               value="{{title}}"
@@ -51,38 +51,40 @@
           </view>
 
           <view class="field">
-            <view class="label">商品描述 <text class="hint">上传图片后 AI 会自动填写，可修改</text></view>
+            <view class="label">商品描述 <text class="hint">AI 只写商品本身 · 40~70 字</text></view>
             <textarea
               class="textarea publish-desc"
               value="{{description}}"
               maxlength="1200"
-              placeholder="说说成色、入手时间、有没有磕碰，以及面交方式…"
+              placeholder="简单描述是什么、成色和可见细节…"
               placeholder-class="input-placeholder"
               bindinput="onDescInput"
             />
             <view class="ai-row">
-              <view class="btn btn-sm btn-soft {{aiBusy ? 'disabled' : ''}}" hover-class="hover" bindtap="runAI">
-                {{aiBusy ? 'AI 生成中…' : '✦ AI 重新生成描述'}}
+              <view class="btn btn-sm btn-soft {{aiBusy ? 'disabled' : ''}}" hover-class="hover" bindtap="onAiTap">
+                {{aiBusy ? 'AI 生成中…' : '✦ AI 重新生成信息'}}
               </view>
               <text class="ai-state">{{aiState}}</text>
             </view>
           </view>
 
           <view class="field">
-            <view class="label">新旧程度 <text class="hint">5 ~ 10 之间滑动</text></view>
+            <view class="label">新旧程度 <text class="hint">拖动滑杆，5 ~ 10</text></view>
             <view class="condition-row">
-              <slider
-                class="condition-slider"
-                min="5"
-                max="10"
-                step="1"
-                value="{{condition}}"
-                activeColor="{{isDark ? '#3ecf8e' : '#188a5a'}}"
-                backgroundColor="{{isDark ? '#2a342f' : '#e4ded2'}}"
-                block-size="22"
-                bindchange="onCondition"
-                bindchanging="onCondition"
-              />
+              <view class="condition-slider-wrap">
+                <slider
+                  class="condition-slider"
+                  min="5"
+                  max="10"
+                  step="1"
+                  value="{{condition}}"
+                  activeColor="{{isDark ? '#3ecf8e' : '#188a5a'}}"
+                  backgroundColor="{{isDark ? '#2a342f' : '#e4ded2'}}"
+                  block-size="26"
+                  block-color="{{isDark ? '#e9eeeb' : '#ffffff'}}"
+                  bindchange="onCondition"
+                />
+              </view>
               <view class="condition-value">
                 <text class="condition-num">{{condition}}</text>
                 <text class="condition-unit">/10 · {{conditionText}}</text>
@@ -145,6 +147,7 @@
             busy="{{submitting}}"
             bind:confirm="publishConfirm"
           />
+          <view class="hint-text">只接受合规的校园闲置。作业代写、代考、打架约架、管制刀具、违禁品等内容会被拒绝。</view>
           <view class="hint-text">上架后可以在「我的生意」里查看申请、同意或拒绝，售罄会自动下架。</view>
         </view>
       </view>

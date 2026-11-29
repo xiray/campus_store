@@ -333,26 +333,128 @@ function saveDataURL(data) {
   return '/uploads/' + name;
 }
 
-function fallbackDescription(title, category, condition) {
-  const c = Number(condition) || 8;
-  const condText = c >= 9 ? '几乎全新，拆封没用几次' : c >= 7 ? '成色很好，只有轻微使用痕迹' : c >= 6 ? '有正常使用痕迹，不影响使用' : '用得久了些，但功能完好';
-  const name = title ? `「${title}」` : '这件闲置';
-  return `${name}出给需要的同学。${category ? `分类：${category}。` : ''}新旧程度 ${c}/10，${condText}。\n照片都是实拍，细节和图上一致，没有磕碰暗伤。校内面交，可以当面试用，满意再付款。\n有需要的同学直接申请，我看到会尽快回复～`;
+const COND_DESC = {
+  10: '全新未拆',
+  9: '几乎全新',
+  8: '成色很好，使用痕迹很少',
+  7: '成色不错，有轻微使用痕迹',
+  6: '有正常使用痕迹',
+  5: '使用痕迹比较明显',
+};
+
+const COND_SHORT = { 10: '全新', 9: '几乎全新', 8: '九成新', 7: '七成新', 6: '六成新', 5: '五成新' };
+
+const CATEGORY_PRICE = { 数码: 120, 书籍: 25, 服装: 45, 文具: 15, 生活: 30, 运动: 50, 乐器: 180, 其他: 20 };
+
+/* ------------------------------------------------------------------ 内容安全 */
+/* 校园集市只允许合规闲置。命中以下规则时不生成 AI 信息，也不允许发布。 */
+const CONTENT_RULES = [
+  { label: '代写、代考等学术作弊内容', re: /(代写|代考|替考|代上课|代签到|代刷课|代做作业|作业代写|论文代写|考试答案|四六级答案|作弊)/ },
+  { label: '打架、约架或暴力内容', re: /(打架(?!子)|约架|斗殴|群架|打人|砍人|寻衅|伤人|威胁|恐吓|暴力)/ },
+  { label: '管制刀具或危险器械', re: /(管制刀具|甩棍|电击器|电击棒|防狼喷雾|仿真枪|弓弩|匕首|开山刀|弹簧刀)/ },
+  { label: '违禁品或违法交易', re: /(毒品|大麻|冰毒|违禁药|迷药|催情|假证|办证|假身份证|银行卡|手机卡(?!槽)|电话卡)/ },
+  { label: '色情或低俗内容', re: /(色情|裸聊|约炮|卖淫|嫖娼|成人视频)/ },
+];
+
+function blockedHit(text) {
+  const source = String(text || '');
+  if (!source) return '';
+  for (let i = 0; i < CONTENT_RULES.length; i += 1) {
+    if (CONTENT_RULES[i].re.test(source)) return CONTENT_RULES[i].label;
+  }
+  return '';
+}
+
+function blockedResult(label) {
+  const reason = label || '违规内容';
+  return {
+    ok: false,
+    reason: 'blocked',
+    blocked: true,
+    error: `这个内容不能发布：${reason}。请换成合规的校园闲置。`,
+    title: '',
+    price: null,
+    description: '',
+  };
+}
+
+function assertListingAllowed(title, description) {
+  const hit = blockedHit(`${title || ''} ${description || ''}`);
+  if (hit) throw new HttpError(400, `这个内容不能发布：${hit}。请换成合规的校园闲置。`);
+}
+
+/** AI 不可用时的兜底：给出一份简短、只讲商品本身的名称/价格/描述 */
+function fallbackListing(title, category, condition) {
+  const c = Math.max(5, Math.min(10, Number(condition) || 8));
+  const cat = category || '其他';
+  const name = (title && String(title).trim()) || `${COND_SHORT[c]}${cat}闲置`;
+  const base = CATEGORY_PRICE[cat] || 20;
+  const price = Math.max(1, Math.round(base * (0.55 + c * 0.045)));
+  const description = `${name}，成色 ${c}/10，${COND_DESC[c]}。实物如图，细节以照片为准。`;
+  return { title: str(name, 60), price, description: str(description, 300) };
+}
+
+function parseModelJSON(text) {
+  const cleaned = String(text || '')
+    .replace(/```(?:json)?/gi, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  } catch (e) {
+    return null;
+  }
+}
+
+function trimDescription(text, max) {
+  const value = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (value.length <= max) return value;
+  const cut = value.slice(0, max);
+  const end = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('；'), cut.lastIndexOf('.'));
+  return (end >= 30 ? cut.slice(0, end + 1) : cut) + (end >= 30 ? '' : '…');
+}
+
+function listingFromModel(text, fallback) {
+  const obj = parseModelJSON(text);
+  if (!obj) {
+    // 模型没按 JSON 返回时，至少把文本当描述用
+    const description = trimDescription(text, 90);
+    return Object.assign({}, fallback, description ? { description } : {});
+  }
+  const title = str(obj.title, 30) || fallback.title;
+  const priceNum = Number(obj.price);
+  const price =
+    Number.isFinite(priceNum) && priceNum > 0 && priceNum <= 99999
+      ? Number(priceNum.toFixed(2))
+      : fallback.price;
+  const description = trimDescription(obj.description, 90) || fallback.description;
+  return { title, price, description };
 }
 
 async function aiDescribe({ image, title, category, condition }) {
+  const inputHit = blockedHit(title);
+  if (inputHit) return blockedResult(inputHit);
   const s = db().settings;
-  const fallback = fallbackDescription(title, category, condition);
-  if (!s.apiKey) return { ok: false, reason: 'unconfigured', description: fallback };
+  const fallback = fallbackListing(title, category, condition);
+  if (!s.apiKey) return Object.assign({ ok: false, reason: 'unconfigured' }, fallback);
 
   const base = String(s.baseUrl || 'https://api.deepseek.com').replace(/\/+$/, '');
   const prompt = [
-    '你是校园二手平台「拾集」的商品文案助手。看这张商品照片，写一段 60~120 字的中文商品描述。',
-    title ? `卖家给的名字是：${title}。` : '',
+    '你是校园二手平台「拾集」的商品信息助手。看这张商品照片，直接输出一个 JSON 对象，不要输出任何其他文字。',
+    'JSON 格式：{"title":"商品名称","price":价格数字,"description":"商品描述"}',
+    title ? `卖家提供的名称（可参考）：${title}。` : '',
     category ? `分类：${category}。` : '',
     condition ? `卖家标注的新旧程度：${condition}/10。` : '',
-    '要求：第一句直接说是什么、成色如何；第二句写照片里能看到的细节；最后一句说明校内面交/可验货。',
-    '语气像同校同学，真诚、具体，不要夸张营销词，不要 emoji，不要分点，不要编造照片里看不出来的信息。',
+    '标题：8~20 个字，写清品类；能看清品牌或型号就带上，看不清就不要猜。不要写“出”“便宜”“同学”这类词。',
+    '价格：参考校园二手行情，用人民币数字，只写数字（整数或一位小数），不要带￥。',
+    '描述：40~60 字，1~2 句话，只描述商品本身：是什么、成色、外观或功能上能看到的细节。',
+    '不要复述“卖家标注 / 新旧程度 x/10”这类后台信息，不要写“图片中 / 照片里”，不要写使用建议或推荐语，不要面交、验货、催单、营销话术，不要 emoji，不要分点，不要编造。',
+    '如果照片里没有可识别的商品，直接按分类和成色写通用描述，不要说明图片看不清、纯色背景或无法识别。',
+    '内容安全：只有明确是上述违规内容时才输出 {"blocked":true,"reason":"学术作弊/暴力/危险器械/违禁品/色情"}；如果只是画面模糊、看不清或无法判断，不要 blocked，按可见部分正常输出。',
   ]
     .filter(Boolean)
     .join('\n');
@@ -368,8 +470,8 @@ async function aiDescribe({ image, title, category, condition }) {
         ],
       },
     ],
-    max_tokens: 360,
-    temperature: 0.7,
+    max_tokens: 240,
+    temperature: 0.3,
   };
 
   try {
@@ -383,12 +485,32 @@ async function aiDescribe({ image, title, category, condition }) {
     if (!r.ok) throw new Error((payload && payload.error && payload.error.message) || 'HTTP ' + r.status);
     const text = ((payload && payload.choices && payload.choices[0] && payload.choices[0].message && payload.choices[0].message.content) || '').trim();
     if (!text) throw new Error('模型返回了空内容');
+    const parsed = parseModelJSON(text);
+    if (parsed && parsed.blocked) {
+      // 模型拒绝生成时用安全模板兜底，不用 blocked 硬拦：避免把模糊/特写照片误判成违规
+      return Object.assign(
+        { ok: false, reason: 'unclear', error: '图片不容易识别，已用模板生成，请自行修改' },
+        fallback
+      );
+    }
+    const listing = listingFromModel(text, fallback);
+    const unclear =
+      /(无法辨识|无法识别|看不出|图片为|照片为|纯色背景|没有商品|无法判断)/.test(listing.description) ||
+      ['商品', '闲置物品', '物品'].indexOf(listing.title) >= 0;
+    if (unclear) {
+      return Object.assign(
+        { ok: false, reason: 'unclear', error: '图片不容易识别，已用模板生成，请自行修改' },
+        fallback
+      );
+    }
+    const outputHit = blockedHit(`${listing.title} ${listing.description}`);
+    if (outputHit) return blockedResult(outputHit);
     db().stats.aiCalls = (db().stats.aiCalls || 0) + 1;
     store.save();
-    pushLog('ai', 'system', `AI 生成商品描述（${s.model || 'deepseek-chat'}）`);
-    return { ok: true, description: text, model: s.model };
+    pushLog('ai', 'system', `AI 生成商品名称/价格/描述（${s.model || 'deepseek-chat'}）`);
+    return Object.assign({ ok: true, model: s.model }, listing);
   } catch (e) {
-    return { ok: false, reason: 'error', error: e.message, description: fallback };
+    return Object.assign({ ok: false, reason: 'error', error: e.message }, fallback);
   }
 }
 
@@ -643,6 +765,7 @@ async function api(req, res, url) {
     images = images.map((src) => String(src)).filter((src) => /^\/uploads\/[A-Za-z0-9._-]+$/.test(src));
     if (!title) throw new HttpError(400, '给商品起个名字吧');
     if (!description) throw new HttpError(400, '写点描述，让同学更了解它');
+    assertListingAllowed(title, description);
     if (condition == null) throw new HttpError(400, '新旧程度需要在 5~10 之间');
     if (qty == null) throw new HttpError(400, '数量需要是 1~99 的整数');
     if (!Number.isFinite(price) || price <= 0 || price > 99999) throw new HttpError(400, '价格填写有误');
@@ -1202,6 +1325,7 @@ setInterval(() => {
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  拾集 · 校园二手集市 API`);
+  console.log(`  ➜  状态页  http://localhost:${PORT}/`);
   console.log(`  ➜  接口    http://localhost:${PORT}/api/health`);
   console.log(`  ➜  小程序  ${path.join(store.ROOT, 'miniprogram')}`);
   console.log(`  ➜  数据    ${store.DB_FILE}\n`);
