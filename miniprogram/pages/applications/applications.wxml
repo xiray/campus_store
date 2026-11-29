@@ -53,11 +53,11 @@
                 <text class="app-wait">卖家处理后会通知你，请稍候。</text>
               </block>
               <block wx:elif="{{item.status === 'approved'}}">
-                <view class="btn btn-sm btn-primary" data-id="{{item.id}}" bindtap="ack">查看订单并进入我的购买</view>
-                <view wx:if="{{item.orderId}}" class="btn btn-sm" data-order="{{item.orderId}}" bindtap="openChat">私信卖家</view>
+                <view class="btn btn-sm btn-primary" hover-class="hover" data-id="{{item.id}}" bindtap="ack">查看订单并进入我的购买</view>
+                <view wx:if="{{item.orderId}}" class="btn btn-sm" hover-class="hover" data-order="{{item.orderId}}" bindtap="openChat">私信卖家</view>
               </block>
               <block wx:else>
-                <view class="btn btn-sm" data-id="{{item.id}}" bindtap="ack">知道了</view>
+                <view class="btn btn-sm" hover-class="hover" data-id="{{item.id}}" bindtap="ack">知道了</view>
               </block>
             </view>
           </view>

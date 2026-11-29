@@ -8,6 +8,8 @@ Component({
   data: {
     fav: false,
     coverFailed: false,
+    pressing: false,
+    glow: { show: false, x: 0, y: 0 },
   },
   observers: {
     item(item) {
@@ -41,6 +43,51 @@ Component({
     },
     onImgError() {
       this.setData({ coverFailed: true });
+    },
+    onTouchStart(e) {
+      if (!e.touches || !e.touches.length) return;
+      clearTimeout(this._glowTimer);
+      this._point = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      this._start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      this.setData({ pressing: true, glow: { show: false, x: 0, y: 0 } });
+      const self = this;
+      wx.createSelectorQuery()
+        .in(this)
+        .select('.icard-media')
+        .boundingClientRect((rect) => {
+          if (!rect) return;
+          self._mediaRect = rect;
+          self.moveGlow(self._point.x, self._point.y, true);
+        })
+        .exec();
+    },
+    onTouchMove(e) {
+      if (!this.data.pressing || !e.touches || !e.touches.length) return;
+      const x = e.touches[0].clientX;
+      const y = e.touches[0].clientY;
+      // 手指主要在做纵向滚动时取消按压态，避免列表滚动时卡片浮起
+      if (this._start && Math.abs(y - this._start.y) > 12 && Math.abs(y - this._start.y) > Math.abs(x - this._start.x)) {
+        this.cancelPress();
+        return;
+      }
+      this._point = { x, y };
+      this.moveGlow(x, y, false);
+    },
+    moveGlow(x, y, force) {
+      const rect = this._mediaRect;
+      if (!rect) return;
+      const now = Date.now();
+      if (!force && now - (this._lastGlow || 0) < 36) return;
+      this._lastGlow = now;
+      this.setData({ glow: { show: true, x: x - rect.left, y: y - rect.top } });
+    },
+    cancelPress() {
+      clearTimeout(this._glowTimer);
+      this._glowTimer = setTimeout(() => this.setData({ 'glow.show': false }), 120);
+      this.setData({ pressing: false });
+    },
+    onTouchEnd() {
+      this.cancelPress();
     },
   },
 });

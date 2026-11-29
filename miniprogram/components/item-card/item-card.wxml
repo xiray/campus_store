@@ -1,4 +1,13 @@
-<view class="icard" hover-class="icard-hover" bindtap="onOpen">
+<view
+  class="icard {{pressing ? 'pressing' : ''}}"
+  hover-class="icard-hover"
+  hover-stay-time="80"
+  bindtouchstart="onTouchStart"
+  bindtouchmove="onTouchMove"
+  bindtouchend="onTouchEnd"
+  bindtouchcancel="onTouchEnd"
+  bindtap="onOpen"
+>
   <view class="icard-media">
     <image
       wx:if="{{item.cover && !coverFailed}}"
@@ -12,6 +21,7 @@
       <text class="icard-fallback-text">{{item.category || '拾集'}}</text>
       <text class="icard-fallback-sub">CAMPUS LOOP</text>
     </view>
+    <view class="icard-glow" style="left:{{glow.x}}px; top:{{glow.y}}px; opacity:{{glow.show ? 1 : 0}}"></view>
     <view class="icard-cond">{{item.condition}}/10 新</view>
     <view class="icard-fav {{fav ? 'on' : ''}}" catchtap="onFav">{{fav ? '♥' : '♡'}}</view>
     <view wx:if="{{item.sold}}" class="icard-sold">已售罄</view>

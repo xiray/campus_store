@@ -17,12 +17,17 @@ Page({
     favCount: 0,
     counts: { orders: 0, applications: 0, sales: 0, favorites: 0 },
     booted: false,
+    ripple: { show: false, x: 0, y: 0, size: 0, color: '#f7f5f0' },
+    pageAnim: 'page-enter-a',
   },
 
   onShow() {
     themeUtil.useTheme(this);
     const app = getApp();
+    app.syncTabBar();
     this.syncFromApp();
+    const pageAnim = this.data.pageAnim === 'page-enter-a' ? 'page-enter-b' : 'page-enter-a';
+    this.setData({ pageAnim });
     if (this.data.user) {
       app.refreshMe().then(() => this.syncFromApp());
       app.loadNotices().then(() => this.syncFromApp()).catch(() => {});
@@ -95,10 +100,31 @@ Page({
     wx.navigateTo({ url });
   },
 
+  onThemeTouch(e) {
+    const t = e.touches && e.touches[0];
+    if (t) this._themePoint = { x: t.clientX, y: t.clientY };
+  },
+
   onThemeChange(e) {
+    if (this._themeAnimating) return;
     const theme = e.detail.value ? 'dark' : 'light';
-    getApp().setTheme(theme);
-    this.setData({ theme, isDark: theme === 'dark' });
+    if (theme === this.data.theme) return;
+    const info = wx.getSystemInfoSync();
+    const pt = this._themePoint || { x: info.windowWidth - 56, y: info.windowHeight - 150 };
+    const radius = Math.max(pt.x, info.windowWidth - pt.x, pt.y, info.windowHeight - pt.y);
+    const size = Math.ceil(radius * 2.2);
+    this._themeAnimating = true;
+    this.setData({
+      ripple: { show: true, x: pt.x, y: pt.y, size, color: theme === 'dark' ? '#0f1412' : '#f7f5f0' },
+    });
+    setTimeout(() => {
+      getApp().setTheme(theme);
+      this.setData({ theme, isDark: theme === 'dark' });
+    }, 420);
+    setTimeout(() => {
+      this.setData({ 'ripple.show': false });
+      this._themeAnimating = false;
+    }, 620);
   },
 
   editBaseUrl() {

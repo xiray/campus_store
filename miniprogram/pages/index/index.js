@@ -39,6 +39,7 @@ Page({
     filterOpen: false,
     draft: { days: 0, minPrice: '', maxPrice: '' },
     activeFilterCount: 0,
+    pageAnim: 'page-enter-a',
   },
 
   onLoad() {
@@ -48,12 +49,17 @@ Page({
   onShow() {
     themeUtil.useTheme(this);
     const app = getApp();
-    this.setData({ user: app.globalData.user });
+    app.syncTabBar();
+    const pageAnim = this.data.pageAnim === 'page-enter-a' ? 'page-enter-b' : 'page-enter-a';
+    this.setData({ user: app.globalData.user, pageAnim });
     if (this._loaded) {
       app.refreshMe().then(() => this.setData({ user: app.globalData.user }));
       if (app.globalData.feedDirty) {
         app.globalData.feedDirty = false;
-        this.loadFeed(true);
+        // tabBar 动画进行时别立刻清空列表重渲染，等切换动画结束再拉数据
+        const since = Date.now() - (app.globalData.tabSwitchAt || 0);
+        const wait = since < 320 ? 320 - since : 0;
+        setTimeout(() => this.loadFeed(true), wait);
       }
     }
   },

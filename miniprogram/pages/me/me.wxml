@@ -1,4 +1,4 @@
-<view class="page me-page {{isDark ? 'dark' : ''}}">
+<view class="page me-page tab-page {{pageAnim}} {{isDark ? 'dark' : ''}}">
   <view class="wrap">
     <view wx:if="{{user}}" class="profile">
       <view class="profile-top">
@@ -99,13 +99,18 @@
 
     <view class="menu">
       <view class="menu-group-title">设置</view>
-      <view class="menu-item">
+      <view class="menu-item" bindtouchstart="onThemeTouch">
         <view class="menu-ico">◐</view>
         <view class="menu-body">
           <view class="menu-label">深色模式</view>
           <view class="menu-sub">换肤后所有页面同步</view>
         </view>
-        <switch checked="{{isDark}}" color="{{isDark ? '#3ecf8e' : '#188a5a'}}" bindchange="onThemeChange" />
+        <switch
+          checked="{{isDark}}"
+          color="{{isDark ? '#3ecf8e' : '#188a5a'}}"
+          bindtouchstart="onThemeTouch"
+          bindchange="onThemeChange"
+        />
       </view>
       <view class="menu-item" bindtap="editBaseUrl">
         <view class="menu-ico">⌁</view>
@@ -140,5 +145,12 @@
       <text>·</text>
       <text>校内面交 · 当面验货</text>
     </view>
+  </view>
+
+  <view wx:if="{{ripple.show}}" class="theme-ripple">
+    <view
+      class="theme-ripple-circle"
+      style="left:{{ripple.x}}px; top:{{ripple.y}}px; width:{{ripple.size}}px; height:{{ripple.size}}px; background:{{ripple.color}}"
+    ></view>
   </view>
 </view>

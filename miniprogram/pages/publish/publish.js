@@ -24,6 +24,7 @@ Page({
     aiBusy: false,
     aiState: '',
     submitting: false,
+    pageAnim: 'page-enter-a',
   },
 
   onLoad() {
@@ -33,7 +34,9 @@ Page({
   onShow() {
     themeUtil.useTheme(this);
     const app = getApp();
-    this.setData({ user: app.globalData.user });
+    app.syncTabBar();
+    const pageAnim = this.data.pageAnim === 'page-enter-a' ? 'page-enter-b' : 'page-enter-a';
+    this.setData({ user: app.globalData.user, pageAnim });
     wx.nextTick(() => {
       const slide = this.selectComponent('#publishSlide');
       if (slide) slide.reset();

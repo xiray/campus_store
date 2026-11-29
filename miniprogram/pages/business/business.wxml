@@ -57,7 +57,7 @@
                 <text>{{sale.item.timeText}}</text>
               </view>
             </view>
-            <view wx:if="{{sale.item.status === 'active'}}" class="btn btn-sm btn-ghost" data-id="{{sale.item.id}}" bindtap="openDelist">下架</view>
+            <view wx:if="{{sale.item.status === 'active'}}" class="btn btn-sm btn-ghost" hover-class="hover" data-id="{{sale.item.id}}" bindtap="openDelist">下架</view>
           </view>
 
           <view class="biz-apps">
@@ -76,12 +76,13 @@
               </view>
               <view class="app-acts">
                 <block wx:if="{{app.status === 'pending'}}">
-                  <view class="btn btn-sm btn-ghost" data-id="{{app.id}}" data-action="reject" bindtap="openDecide">拒绝</view>
-                  <view class="btn btn-sm btn-primary" data-id="{{app.id}}" data-action="approve" bindtap="openDecide">同意</view>
+                  <view class="btn btn-sm btn-ghost" hover-class="hover" data-id="{{app.id}}" data-action="reject" bindtap="openDecide">拒绝</view>
+                  <view class="btn btn-sm btn-primary" hover-class="hover" data-id="{{app.id}}" data-action="approve" bindtap="openDecide">同意</view>
                 </block>
                 <view
                   wx:elif="{{app.status === 'approved' && app.orderId}}"
                   class="btn btn-sm"
+                  hover-class="hover"
                   data-order="{{app.orderId}}"
                   bindtap="openChat"
                 >私信</view>

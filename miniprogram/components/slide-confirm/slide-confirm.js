@@ -67,18 +67,28 @@ Component({
       this.ensureMax();
       this.startX = e.touches[0].clientX;
       this.startLeft = this.data.left;
+      this._lastMove = 0;
       this.setData({ dragging: true });
     },
     onMove(e) {
       if (!this.data.dragging) return;
+      const now = Date.now();
+      if (now - (this._lastMove || 0) < 16) return;
+      this._lastMove = now;
       const max = this.data.max || this.fallbackMax || 200;
       const dx = e.touches[0].clientX - this.startX;
       const left = Math.max(0, Math.min(max, this.startLeft + dx));
-      this.setData({ left, textLight: left > max * 0.44 });
+      const textLight = left > max * 0.44;
+      const patch = { left };
+      if (textLight !== this.data.textLight) patch.textLight = textLight;
+      this.setData(patch);
     },
-    onEnd() {
+    onEnd(e) {
       if (!this.data.dragging) return;
-      const { left, max } = this.data;
+      const max = this.data.max || this.fallbackMax || 200;
+      let left = this.data.left;
+      const t = e && e.changedTouches && e.changedTouches[0];
+      if (t) left = Math.max(0, Math.min(max, this.startLeft + t.clientX - this.startX));
       if (max && left >= max * 0.82) {
         this.setData({ left: max, dragging: false, done: true, textLight: true });
         if (wx.vibrateShort) wx.vibrateShort({ type: 'light', fail() {} });

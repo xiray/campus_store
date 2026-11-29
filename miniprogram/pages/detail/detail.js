@@ -20,6 +20,8 @@ Page({
     applyTotal: '',
     submitting: false,
     favBusy: false,
+    fly: { show: false, left: 0, top: 0, size: 100, cover: '', animation: null },
+    flyTarget: false,
   },
 
   onLoad(options) {
@@ -162,14 +164,54 @@ Page({
       });
       getApp().globalData.feedDirty = true;
       this.setData({ applyOpen: false, submitting: false });
-      wx.showToast({ title: '申请已提交，等卖家回复', icon: 'none' });
       this.loadItem(true);
+      setTimeout(() => this.playFly(), 60);
+      setTimeout(() => wx.showToast({ title: '申请已提交，等卖家回复', icon: 'none' }), 760);
     } catch (e) {
       this.setData({ submitting: false });
       const slide = this.selectComponent('#applySlide');
       if (slide) slide.fail();
       wx.showToast({ title: e.message, icon: 'none' });
     }
+  },
+
+  playFly() {
+    const item = this.data.item;
+    if (!item || !item.cover) return;
+    const info = wx.getSystemInfoSync();
+    const unit = info.windowWidth / 750;
+    const size = Math.round(130 * unit);
+    wx.createSelectorQuery()
+      .select('.gallery')
+      .boundingClientRect((rect) => {
+        const visible = rect && rect.top >= 0 && rect.top < info.windowHeight;
+        const startX = visible ? rect.left + rect.width / 2 - size / 2 : info.windowWidth / 2 - size / 2;
+        const startY = visible
+          ? Math.min(rect.top + rect.height / 2 - size / 2, info.windowHeight - size - 80)
+          : info.windowHeight * 0.32;
+        const endX = info.windowWidth - 100 * unit - size / 2;
+        const endY = info.windowHeight - 260 * unit - size / 2;
+        this.setData({
+          fly: { show: true, left: startX, top: startY, size, cover: item.cover, animation: null },
+          flyTarget: true,
+        });
+        setTimeout(() => {
+          const anim = wx.createAnimation({
+            duration: 620,
+            timingFunction: 'cubic-bezier(0.2, 0.9, 0.3, 1)',
+          });
+          anim.translate(endX - startX, endY - startY).scale(0.22).opacity(0.3).step();
+          this.setData({ 'fly.animation': anim.export() });
+        }, 30);
+        clearTimeout(this._flyTimer);
+        this._flyTimer = setTimeout(() => {
+          this.setData({
+            fly: { show: false, left: 0, top: 0, size, cover: '', animation: null },
+            flyTarget: false,
+          });
+        }, 860);
+      })
+      .exec();
   },
 
   goOrders() {

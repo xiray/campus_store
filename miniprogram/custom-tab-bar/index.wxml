@@ -1,0 +1,21 @@
+<view class="tabbar-wrap {{dark ? 'dark' : ''}}">
+  <view class="bar">
+    <view
+      class="slider pos-{{sliderPos}} {{sliderClass}}"
+      bindanimationend="onSliderEnd"
+    ></view>
+    <view
+      wx:for="{{tabs}}"
+      wx:key="path"
+      class="tab {{selected === index ? 'active' : ''}}"
+      data-index="{{index}}"
+      bindtap="switchTab"
+    >
+      <view class="ico-wrap">
+        <text class="tab-ico">{{item.icon}}</text>
+        <view wx:if="{{index === 2 && badge}}" class="tab-badge">{{badge > 99 ? '99+' : badge}}</view>
+      </view>
+      <text class="tab-label">{{item.label}}</text>
+    </view>
+  </view>
+</view>

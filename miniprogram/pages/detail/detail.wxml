@@ -196,4 +196,17 @@
       <view class="hint-text apply-hint">同意后你会收到通知，可以在「我的购买」里和卖家私信。</view>
     </view>
   </view>
+
+  <view wx:if="{{flyTarget}}" class="fly-target">
+    <text class="fly-target-ico">▤</text>
+    <text>我的申请</text>
+  </view>
+  <view
+    wx:if="{{fly.show}}"
+    class="fly-item"
+    style="left:{{fly.left}}px; top:{{fly.top}}px; width:{{fly.size}}px; height:{{fly.size}}px"
+    animation="{{fly.animation}}"
+  >
+    <image src="{{fly.cover}}" mode="aspectFill" />
+  </view>
 </view>

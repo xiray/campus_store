@@ -44,10 +44,10 @@
             </view>
             <view wx:if="{{item.lastMessage}}" class="doc-note">最新私信：{{item.lastMessage}}</view>
             <view class="doc-actions">
-              <view class="btn btn-sm" data-order="{{item.id}}" bindtap="openChat">
+              <view class="btn btn-sm" hover-class="hover" data-order="{{item.id}}" bindtap="openChat">
                 私信卖家{{item.messageCount ? '（' + item.messageCount + '）' : ''}}
               </view>
-              <view wx:if="{{!item.rated}}" class="btn btn-sm btn-soft" data-order="{{item.id}}" bindtap="openRate">
+              <view wx:if="{{!item.rated}}" class="btn btn-sm btn-soft" hover-class="hover" data-order="{{item.id}}" bindtap="openRate">
                 ★ 给卖家评分
               </view>
               <text wx:else class="badge badge-plain">感谢你的评价</text>

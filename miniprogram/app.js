@@ -13,6 +13,8 @@ App({
     theme: 'light',
     booted: false,
     pollTimer: null,
+    tabAnim: null,
+    tabSwitchAt: 0,
   },
 
   onLaunch() {
@@ -54,13 +56,6 @@ App({
       textStyle: dark ? 'light' : 'dark',
       fail() {},
     });
-    wx.setTabBarStyle({
-      color: '#8b958f',
-      selectedColor: dark ? '#3ecf8e' : '#188a5a',
-      backgroundColor: dark ? '#171d1a' : '#ffffff',
-      borderStyle: dark ? 'black' : 'white',
-      fail() {},
-    });
   },
 
   setTheme(theme) {
@@ -68,7 +63,31 @@ App({
     this.globalData.theme = next;
     wx.setStorageSync('mp_theme', next);
     this.applyChrome(next);
+    this.syncTabBar();
     return next;
+  },
+
+  /* ---------------- 自定义 tabBar ---------------- */
+
+  tabBarOf() {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1];
+    return page && typeof page.getTabBar === 'function' ? page.getTabBar() : null;
+  },
+
+  syncTabBar(selected) {
+    const bar = this.tabBarOf();
+    if (!bar) return;
+    if (typeof bar.syncFromPage === 'function') {
+      bar.syncFromPage();
+      return;
+    }
+    const data = {
+      dark: this.globalData.theme === 'dark',
+      badge: this.globalData.unread || 0,
+    };
+    if (typeof selected === 'number') data.selected = selected;
+    bar.setData(data);
   },
 
   /* ---------------- 会话 ---------------- */
@@ -132,12 +151,9 @@ App({
   },
 
   updateBadge(n) {
-    const text = n > 99 ? '99+' : String(n || '');
-    if (n > 0) {
-      wx.setTabBarBadge({ index: 2, text, fail() {} });
-    } else {
-      wx.removeTabBarBadge({ index: 2, fail() {} });
-    }
+    const bar = this.tabBarOf();
+    const value = n || 0;
+    if (bar && bar.data && bar.data.badge !== value) bar.setData({ badge: value });
   },
 
   startPoll() {

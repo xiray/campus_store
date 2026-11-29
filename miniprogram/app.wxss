@@ -40,8 +40,7 @@ page {
 }
 
 .page.dark {
-  --bg: #0f1412;
-  --bg-tint: #131a17;
+  --bg: #0f1412;  --bg-tint: #131a17;
   --surface: #171d1a;
   --surface-2: #1c2420;
   --text: #e9eeeb;
@@ -59,6 +58,37 @@ page {
   --on-accent: #08120d;
   --shadow: 0 36rpx 88rpx -44rpx rgba(0, 0, 0, 0.85);
   --shadow-sm: 0 12rpx 36rpx -20rpx rgba(0, 0, 0, 0.8);
+}
+
+.page.tab-page {
+  padding-bottom: calc(200rpx + env(safe-area-inset-bottom));
+}
+
+.page-enter-a {
+  animation: page-enter-a 0.34s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.page-enter-b {
+  animation: page-enter-b 0.34s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@keyframes page-enter-a {
+  from {
+    opacity: 0.35;
+    transform: translateY(14rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes page-enter-b {
+  from {
+    opacity: 0.35;
+    transform: translateY(14rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .wrap {
@@ -107,7 +137,7 @@ page {
   font-size: 28rpx;
   font-weight: 600;
   line-height: 1.2;
-  transition: transform 0.18s ease, opacity 0.18s ease;
+  transition: transform 0.3s cubic-bezier(0.2, 1.45, 0.4, 1), opacity 0.18s ease;
 }
 button.btn {
   margin: 0;
@@ -156,8 +186,8 @@ button.btn::after {
   pointer-events: none;
 }
 .hover {
-  transform: scale(0.95);
-  opacity: 0.88;
+  transform: scale(0.92);
+  opacity: 0.9;
 }
 
 .chip {

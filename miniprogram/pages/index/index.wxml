@@ -1,4 +1,4 @@
-<view class="page {{isDark ? 'dark' : ''}}">
+<view class="page tab-page {{pageAnim}} {{isDark ? 'dark' : ''}}">
   <view class="wrap">
     <view class="hero">
       <view class="hero-glow"></view>
@@ -60,7 +60,7 @@
           bindtap="onSort"
         >{{item.label}}</view>
       </view>
-      <view class="filter-btn {{activeFilterCount ? 'on' : ''}}" bindtap="openFilter">
+      <view class="filter-btn {{activeFilterCount ? 'on' : ''}}" hover-class="hover" bindtap="openFilter">
         筛选<text wx:if="{{activeFilterCount}}"> · {{activeFilterCount}}</text>
       </view>
     </view>
