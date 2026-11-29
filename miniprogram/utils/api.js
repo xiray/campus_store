@@ -77,6 +77,10 @@ function post(path, data) {
   return request(path, { method: 'POST', data: data || {} });
 }
 
+function put(path, data) {
+  return request(path, { method: 'PUT', data: data || {} });
+}
+
 function del(path) {
   return request(path, { method: 'DELETE' });
 }
@@ -135,6 +139,7 @@ module.exports = {
   request,
   get,
   post,
+  put,
   del,
   getToken,
   setToken,

@@ -11,19 +11,19 @@
 
   <block wx:elif="{{order}}">
     <view class="chat-head">
-      <view class="avatar avatar-lg" style="background:{{order.otherColor}}">{{order.otherInitial}}</view>
+      <view class="avatar avatar-lg" style="background:{{order.otherColor}}" bindtap="goUser">{{order.otherInitial}}</view>
       <view class="chat-title">
-        <view class="chat-name">
+        <view class="chat-name" bindtap="goUser">
           {{order.otherName}}
           <text class="badge badge-plain">{{order.roleText}}</text>
         </view>
         <view class="chat-item" bindtap="goItem">{{order.itemTitle}} ›</view>
       </view>
-      <view class="chat-amount">￥{{order.total}}</view>
+      <view wx:if="{{order.amountText}}" class="chat-amount">{{order.amountText}}</view>
     </view>
 
     <view class="chat-hint">
-      {{order.role === 'buyer' ? '校内面交，当面验货再付款更稳妥。' : '约定好时间地点，当面收款更安心。'}}
+      {{order.mode === 'item' ? (order.role === 'buyer' ? '售前咨询：问清成色、配件和面交时间，再决定要不要申请。' : '买家在咨询这件闲置，及时回复更容易成交。') : (order.role === 'buyer' ? '校内面交，当面验货再付款更稳妥。' : '约定好时间地点，当面收款更安心。')}}
     </view>
 
     <scroll-view
@@ -36,7 +36,7 @@
     >
       <view wx:if="{{!messages.length}}" class="chat-empty">
         <text class="chat-empty-ico">◔</text>
-        <text>还没有消息，先打个招呼吧～</text>
+        <text>{{order.mode === 'item' ? '还没有消息，先问一句「还在吗」吧～' : '还没有消息，先打个招呼吧～'}}</text>
       </view>
       <view wx:for="{{messages}}" wx:key="id" id="msg-{{item.id}}" class="msg {{item.mine ? 'mine' : ''}}">
         <view wx:if="{{!item.mine}}" class="avatar avatar-sm" style="background:{{item.fromColor}}">{{item.fromInitial}}</view>
@@ -48,11 +48,11 @@
       <view class="chat-pad"></view>
     </scroll-view>
 
-    <view class="chat-input-bar">
+    <view wx:if="{{order.canChat}}" class="chat-input-bar">
       <input
         class="chat-input"
         value="{{input}}"
-        placeholder="说点什么…"
+        placeholder="{{order.mode === 'item' ? '问问成色、配件或面交时间…' : '说点什么…'}}"
         placeholder-class="input-placeholder"
         confirm-type="send"
         adjust-position
@@ -62,6 +62,7 @@
       />
       <view class="send-btn {{input ? 'on' : ''}}" hover-class="hover" bindtap="send">{{sending ? '…' : '发送'}}</view>
     </view>
+    <view wx:else class="chat-closed">这件闲置已经结束，无法继续发送新消息。</view>
   </block>
 
   <view wx:elif="{{loading}}" class="wrap">

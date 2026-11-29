@@ -1,0 +1,113 @@
+.user-page {
+  padding-top: 8rpx;
+}
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  margin-top: 16rpx;
+  padding: 30rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 36rpx;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.user-avatar {
+  width: 108rpx;
+  height: 108rpx;
+  font-size: 44rpx;
+}
+.user-main {
+  flex: 1;
+  min-width: 0;
+}
+.user-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  font-size: 36rpx;
+  font-weight: 800;
+  letter-spacing: -0.5rpx;
+}
+.user-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: var(--text-3);
+}
+.user-stats {
+  display: flex;
+  margin-top: 22rpx;
+  padding: 22rpx 10rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 28rpx;
+  background: var(--surface-2);
+}
+.ustat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+.ustat + .ustat {
+  border-left: 1rpx solid var(--line);
+}
+.ustat-num {
+  font-family: var(--mono);
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--text);
+}
+.ustat-label {
+  font-size: 20rpx;
+  color: var(--text-3);
+}
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+.review {
+  padding: 22rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 26rpx;
+  background: var(--surface);
+}
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.review-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+.review-name {
+  font-size: 25rpx;
+  font-weight: 700;
+}
+.review-stars {
+  font-size: 22rpx;
+}
+.review-text {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.review-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-top: 12rpx;
+  font-size: 20rpx;
+  color: var(--text-3);
+}

@@ -622,6 +622,11 @@ button.btn::after {
   color: var(--text-2);
   font-size: 24rpx;
 }
+.back-arrow {
+  font-size: 40rpx;
+  line-height: 1;
+  margin-right: 6rpx;
+}
 .arrow {
   font-size: 26rpx;
   color: var(--text-3);

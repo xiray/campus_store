@@ -191,6 +191,27 @@ function pendingCountOf(itemId) {
   return db().applications.filter((a) => a.itemId === itemId && a.status === 'pending').length;
 }
 
+/** 某件商品下所有买家的售前咨询摘要（按最后一条消息倒序） */
+function inquiriesOf(itemId) {
+  const map = new Map();
+  db().messages.forEach((m) => {
+    if (m.itemId !== itemId || !m.buyerId || m.orderId) return;
+    const prev = map.get(m.buyerId);
+    if (!prev) {
+      map.set(m.buyerId, { buyerId: m.buyerId, lastText: m.text, lastAt: m.createdAt, count: 1 });
+    } else {
+      prev.count += 1;
+      if (m.createdAt >= prev.lastAt) {
+        prev.lastText = m.text;
+        prev.lastAt = m.createdAt;
+      }
+    }
+  });
+  return Array.from(map.values())
+    .sort((a, b) => b.lastAt - a.lastAt)
+    .map((x) => ({ ...x, buyer: publicUser(db().users.find((u) => u.id === x.buyerId)) }));
+}
+
 function itemView(item, viewer) {
   if (!item) return null;
   const seller = db().users.find((u) => u.id === item.sellerId);
@@ -252,24 +273,46 @@ function orderView(o, viewer) {
   const seller = db().users.find((u) => u.id === o.sellerId);
   const other = viewer && viewer.id === o.buyerId ? seller : buyer;
   const msgs = db().messages.filter((m) => m.orderId === o.id);
-  const myRating = viewer ? o.rated && o.rated[viewer.id === o.buyerId ? 'buyer' : 'seller'] : null;
+  const role = viewer && viewer.id === o.buyerId ? 'buyer' : 'seller';
+  const myRating = viewer && o.rated ? o.rated[role] : null;
+  const status = o.status || 'active';
+  const statusText =
+    status === 'completed' ? '已完成' : status === 'cancelled' ? '已取消' : '进行中';
   return {
     id: o.id,
     qty: o.qty,
     unitPrice: o.unitPrice,
     total: Number((o.unitPrice * o.qty).toFixed(2)),
     createdAt: o.createdAt,
-    status: o.status || 'active',
+    status,
+    statusText,
+    completedAt: o.completedAt || null,
+    completedBy: o.completedBy || null,
+    cancelledAt: o.cancelledAt || null,
+    cancelledBy: o.cancelledBy || null,
+    cancelReason: o.cancelReason || '',
+    canConfirm: status === 'active' && !!viewer,
+    canCancel: status === 'active' && !!viewer,
+    canRate: status === 'completed' && !!viewer && !myRating,
     rated: !!myRating,
     myRating: myRating || 0,
-    otherRated: !!(o.rated && o.rated[viewer && viewer.id === o.buyerId ? 'seller' : 'buyer']),
+    otherRated: !!(viewer && o.rated && o.rated[role === 'buyer' ? 'seller' : 'buyer']),
     item: item
-      ? { id: item.id, title: item.title, images: item.images, category: item.category, condition: item.condition }
-      : { id: o.itemId, title: '商品已删除', images: [], category: '', condition: 0 },
+      ? {
+          id: item.id,
+          title: item.title,
+          images: item.images,
+          price: item.price,
+          category: item.category,
+          condition: item.condition,
+          status: item.status,
+          stock: item.stock,
+        }
+      : { id: o.itemId, title: '商品已删除', images: [], price: 0, category: '', condition: 0, status: 'removed', stock: 0 },
     buyer: publicUser(buyer),
     seller: publicUser(seller),
     other: publicUser(other),
-    role: viewer && viewer.id === o.buyerId ? 'buyer' : 'seller',
+    role,
     lastMessage: msgs.length ? msgs[msgs.length - 1].text : '',
     messageCount: msgs.length,
   };
@@ -279,7 +322,9 @@ function messageView(m, viewer) {
   const from = db().users.find((u) => u.id === m.fromId);
   return {
     id: m.id,
-    orderId: m.orderId,
+    orderId: m.orderId || null,
+    itemId: m.itemId || null,
+    buyerId: m.buyerId || null,
     text: m.text,
     at: m.createdAt,
     from: publicUser(from),
@@ -575,6 +620,7 @@ function feedQuery(url, viewer) {
 /* ------------------------------------------------------------------ API 路由 */
 
 async function api(req, res, url) {
+  let m;
   const p = url.pathname.replace(/\/+$/, '') || '/api';
   const method = req.method;
 
@@ -699,6 +745,51 @@ async function api(req, res, url) {
     });
   }
 
+  /* ---------- 用户主页 ---------- */
+  if ((m = p.match(/^\/api\/users\/([A-Za-z0-9]+)$/)) && method === 'GET') {
+    const s = sessionOf(req);
+    const user = db().users.find((u) => u.id === m[1]);
+    if (!user) throw new HttpError(404, '没有找到这位同学');
+    const listed = db().items.filter((i) => i.sellerId === user.id && i.status === 'active').length;
+    const sold = db().orders.filter((o) => o.sellerId === user.id && (o.status || 'active') === 'completed').length;
+    const bought = db().orders.filter((o) => o.buyerId === user.id && (o.status || 'active') === 'completed').length;
+    const reviews = [];
+    db().orders.forEach((o) => {
+      const isSeller = o.sellerId === user.id;
+      const isBuyer = o.buyerId === user.id;
+      if (!isSeller && !isBuyer) return;
+      const role = isSeller ? 'buyer' : 'seller'; // 对方评价我时，评分存在对方的角色位
+      if (!o.rated || !o.rated[role]) return;
+      const raterId = isSeller ? o.buyerId : o.sellerId;
+      const item = db().items.find((i) => i.id === o.itemId);
+      reviews.push({
+        score: o.rated[role],
+        comment: (o.ratingComment && o.ratingComment[role]) || '',
+        at: o.completedAt || o.createdAt,
+        rater: publicUser(db().users.find((u) => u.id === raterId)),
+        raterRole: isSeller ? '买家' : '卖家',
+        itemTitle: item ? item.title : '交易',
+      });
+    });
+    reviews.sort((a, b) => b.at - a.at);
+    return json(res, 200, {
+      user: publicUser(user),
+      mine: !!s && s.user.id === user.id,
+      stats: {
+        listed,
+        sold,
+        bought,
+        reviews: user.repCount || 0,
+      },
+      items: db()
+        .items.filter((i) => i.sellerId === user.id && i.status === 'active')
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, 20)
+        .map((i) => itemView(i, s ? s.user : null)),
+      reviews: reviews.slice(0, 20),
+    });
+  }
+
   if (p === '/api/leaderboard' && method === 'GET') {
     const list = db()
       .users.slice()
@@ -738,7 +829,6 @@ async function api(req, res, url) {
   }
 
   /* ---------- 商品 ---------- */
-  let m;
   if ((m = p.match(/^\/api\/items\/([A-Za-z0-9]+)$/)) && method === 'GET') {
     const s = sessionOf(req);
     const item = db().items.find((i) => i.id === m[1]);
@@ -790,6 +880,82 @@ async function api(req, res, url) {
     store.save();
     pushLog('publish', s.user, `${s.user.realName} 发布了《${title}》￥${item.price}`);
     return json(res, 201, { ok: true, item: itemView(item, s.user) });
+  }
+
+  if ((m = p.match(/^\/api\/items\/([A-Za-z0-9]+)$/)) && (method === 'PATCH' || method === 'PUT')) {
+    const s = requireUser(req);
+    const body = await readJSON(req);
+    const item = db().items.find((i) => i.id === m[1]);
+    if (!item) throw new HttpError(404, '商品不存在');
+    if (item.sellerId !== s.user.id) throw new HttpError(403, '这不是你的商品');
+    if (item.status === 'removed') throw new HttpError(409, '已下架的闲置不能编辑，请重新发布');
+
+    const title = body.title !== undefined ? str(body.title, 60) : item.title;
+    const description = body.description !== undefined ? str(body.description, 1200) : item.description;
+    const condition = body.condition !== undefined ? int(body.condition, 5, 10) : item.condition;
+    const category = body.category !== undefined ? str(body.category, 12) : item.category;
+    const price = body.price !== undefined ? Number(body.price) : item.price;
+    const stock = body.stock !== undefined ? int(body.stock, 0, 99) : item.stock;
+    let images = item.images;
+    if (body.images !== undefined) {
+      if (!Array.isArray(body.images)) throw new HttpError(400, '图片格式有误');
+      images = body.images
+        .slice(0, 5)
+        .map((src) => String(src))
+        .filter((src) => /^\/uploads\/[A-Za-z0-9._-]+$/.test(src));
+    }
+
+    if (!title) throw new HttpError(400, '给商品起个名字吧');
+    if (!description) throw new HttpError(400, '写点描述，让同学更了解它');
+    assertListingAllowed(title, description);
+    if (condition == null) throw new HttpError(400, '新旧程度需要在 5~10 之间');
+    if (!Number.isFinite(price) || price <= 0 || price > 99999) throw new HttpError(400, '价格填写有误');
+    if (stock == null) throw new HttpError(400, '库存需要是 0~99 的整数');
+    if (!db().categories.includes(category)) throw new HttpError(400, '请选择一个类别');
+    if (!images.length) throw new HttpError(400, '至少保留一张商品图片');
+
+    const oldPrice = item.price;
+    const soldCount = Math.max(0, (item.qty || 0) - (item.stock || 0));
+    Object.assign(item, {
+      title,
+      description,
+      condition,
+      category,
+      price: Number(price.toFixed(2)),
+      stock,
+      qty: soldCount + stock,
+      images,
+      editedAt: Date.now(),
+    });
+    if (stock <= 0) item.status = 'soldout';
+    else if (item.status === 'soldout') item.status = 'active';
+
+    if (stock <= 0) {
+      db().applications.forEach((a) => {
+        if (a.itemId !== item.id || a.status !== 'pending') return;
+        a.status = 'rejected';
+        a.reason = '卖家已把库存调整为 0';
+        a.decidedAt = Date.now();
+        notify(a.buyerId, 'decision', `《${item.title}》已售罄，你的申请自动关闭`, {
+          link: 'applications',
+          itemId: item.id,
+        });
+      });
+    }
+
+    if (item.price < oldPrice) {
+      db()
+        .favorites.filter((f) => f.itemId === item.id)
+        .forEach((f) =>
+          notify(f.userId, 'price', `你收藏的《${item.title}》降价了：￥${oldPrice} → ￥${item.price}`, {
+            link: 'detail',
+            itemId: item.id,
+          })
+        );
+    }
+    store.save();
+    pushLog('edit', s.user, `${s.user.realName} 编辑了《${item.title}》`);
+    return json(res, 200, { ok: true, item: itemView(item, s.user) });
   }
 
   if ((m = p.match(/^\/api\/items\/([A-Za-z0-9]+)$/)) && method === 'DELETE') {
@@ -870,6 +1036,27 @@ async function api(req, res, url) {
     store.save();
     pushLog('apply', s.user, `${s.user.realName} 申请购买《${item.title}》×${qty}`);
     return json(res, 201, { ok: true, application: appView(app) });
+  }
+
+  if ((m = p.match(/^\/api\/applications\/([A-Za-z0-9]+)\/withdraw$/)) && method === 'POST') {
+    const s = requireUser(req);
+    const app = db().applications.find((a) => a.id === m[1]);
+    if (!app) throw new HttpError(404, '申请不存在');
+    if (app.buyerId !== s.user.id) throw new HttpError(403, '只能撤回自己的申请');
+    if (app.status !== 'pending') throw new HttpError(409, '这条申请已经处理过了，不能撤回');
+    const item = db().items.find((i) => i.id === app.itemId);
+    app.status = 'withdrawn';
+    app.withdrawnAt = Date.now();
+    if (item) {
+      notify(app.sellerId, 'decision', `${s.user.realName} 撤回了对《${item.title}》的购买申请`, {
+        link: 'business',
+        itemId: item.id,
+        appId: app.id,
+      });
+    }
+    store.save();
+    pushLog('withdraw', s.user, `${s.user.realName} 撤回了《${item ? item.title : '商品'}》的购买申请`);
+    return json(res, 200, { ok: true });
   }
 
   if ((m = p.match(/^\/api\/applications\/([A-Za-z0-9]+)\/decide$/)) && method === 'POST') {
@@ -983,6 +1170,7 @@ async function api(req, res, url) {
       .sort((a, b) => pendingCountOf(b.id) - pendingCountOf(a.id) || b.createdAt - a.createdAt)
       .map((i) => ({
         item: itemView(i, s.user),
+        inquiries: inquiriesOf(i.id),
         applications: db()
           .applications.filter((a) => a.itemId === i.id)
           .sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0) || b.createdAt - a.createdAt)
@@ -1021,6 +1209,66 @@ async function api(req, res, url) {
     return json(res, 200, { ok: true, favorite: true });
   }
 
+  /* ---------- 售前咨询（按商品 + 买家形成会话） ---------- */
+  if ((m = p.match(/^\/api\/chat\/item\/([A-Za-z0-9]+)$/)) && method === 'GET') {
+    const s = requireUser(req);
+    const item = db().items.find((i) => i.id === m[1]);
+    if (!item) throw new HttpError(404, '商品不存在或已被删除');
+    const isSeller = s.user.id === item.sellerId;
+    const buyerId = isSeller ? str(url.searchParams.get('peer'), 20) : s.user.id;
+    if (isSeller && !buyerId) throw new HttpError(400, '缺少对话的买家');
+    const buyer = db().users.find((u) => u.id === buyerId);
+    if (!buyer) throw new HttpError(404, '这位同学不存在');
+    const peer = db().users.find((u) => u.id === (isSeller ? buyerId : item.sellerId));
+    const thread = db()
+      .messages.filter((x) => x.itemId === item.id && x.buyerId === buyerId && !x.orderId)
+      .sort((a, b) => a.createdAt - b.createdAt);
+    if (isSeller && !thread.length) throw new HttpError(404, '这位买家还没有发来消息');
+    return json(res, 200, {
+      mode: 'item',
+      item: itemView(item, s.user),
+      peer: publicUser(peer),
+      role: isSeller ? 'seller' : 'buyer',
+      canChat: item.status === 'active' || thread.length > 0,
+      messages: thread.map((x) => messageView(x, s.user)),
+    });
+  }
+
+  if ((m = p.match(/^\/api\/chat\/item\/([A-Za-z0-9]+)$/)) && method === 'POST') {
+    const s = requireUser(req);
+    const body = await readJSON(req);
+    const text = str(body.text, 500);
+    if (!text) throw new HttpError(400, '说点什么吧');
+    const item = db().items.find((i) => i.id === m[1]);
+    if (!item) throw new HttpError(404, '商品不存在或已被删除');
+    const isSeller = s.user.id === item.sellerId;
+    const buyerId = isSeller ? str(body.buyerId, 20) : s.user.id;
+    if (!buyerId) throw new HttpError(400, '缺少对话的买家');
+    const buyer = db().users.find((u) => u.id === buyerId);
+    if (!buyer) throw new HttpError(404, '这位同学不存在');
+    const exists = db().messages.some((x) => x.itemId === item.id && x.buyerId === buyerId && !x.orderId);
+    if (isSeller && !exists) throw new HttpError(404, '这位买家还没有发来消息');
+    if (!exists && item.status !== 'active') throw new HttpError(409, '这件闲置已经结束了，无法发起咨询');
+    const msg = {
+      id: 'm' + store.next('msg'),
+      itemId: item.id,
+      buyerId,
+      fromId: s.user.id,
+      text,
+      createdAt: Date.now(),
+    };
+    db().messages.push(msg);
+    const otherId = isSeller ? buyerId : item.sellerId;
+    notify(otherId, 'chat', `${s.user.realName}：${text.slice(0, 40)}${text.length > 40 ? '…' : ''}`, {
+      link: 'chat',
+      itemId: item.id,
+      buyerId,
+    });
+    store.save();
+    pushLog('chat', s.user, `${s.user.realName} 在《${item.title}》下发了条咨询`);
+    return json(res, 201, { ok: true, message: messageView(msg, s.user) });
+  }
+
   /* ---------- 私信 ---------- */
   if ((m = p.match(/^\/api\/chat\/([A-Za-z0-9]+)$/)) && method === 'GET') {
     const s = requireUser(req);
@@ -1056,6 +1304,61 @@ async function api(req, res, url) {
     return json(res, 201, { ok: true, message: messageView(msg, s.user) });
   }
 
+  /* ---------- 订单完成 / 取消 ---------- */
+  if ((m = p.match(/^\/api\/orders\/([A-Za-z0-9]+)\/confirm$/)) && method === 'POST') {
+    const s = requireUser(req);
+    const order = db().orders.find((o) => o.id === m[1]);
+    if (!order) throw new HttpError(404, '订单不存在');
+    if (order.buyerId !== s.user.id && order.sellerId !== s.user.id) throw new HttpError(403, '你不在这个订单里');
+    if ((order.status || 'active') !== 'active') throw new HttpError(409, '这个订单已经结束了');
+    order.status = 'completed';
+    order.completedAt = Date.now();
+    order.completedBy = s.user.id;
+    const otherId = order.buyerId === s.user.id ? order.sellerId : order.buyerId;
+    const otherIsSeller = otherId === order.sellerId;
+    const item = db().items.find((i) => i.id === order.itemId);
+    notify(otherId, 'order', `${s.user.realName} 确认了《${item ? item.title : '交易'}》面交完成，现在可以互相评价了`, {
+      link: otherIsSeller ? 'business' : 'orders',
+      orderId: order.id,
+      itemId: order.itemId,
+    });
+    store.save();
+    pushLog('complete', s.user, `${s.user.realName} 确认《${item ? item.title : '交易'}》面交完成`);
+    return json(res, 200, { ok: true, order: orderView(order, s.user) });
+  }
+
+  if ((m = p.match(/^\/api\/orders\/([A-Za-z0-9]+)\/cancel$/)) && method === 'POST') {
+    const s = requireUser(req);
+    const body = await readJSON(req);
+    const reason = str(body.reason, 120);
+    const order = db().orders.find((o) => o.id === m[1]);
+    if (!order) throw new HttpError(404, '订单不存在');
+    if (order.buyerId !== s.user.id && order.sellerId !== s.user.id) throw new HttpError(403, '你不在这个订单里');
+    if ((order.status || 'active') !== 'active') throw new HttpError(409, '这个订单已经结束了');
+    order.status = 'cancelled';
+    order.cancelledAt = Date.now();
+    order.cancelledBy = s.user.id;
+    order.cancelReason = reason;
+    const item = db().items.find((i) => i.id === order.itemId);
+    if (item) {
+      item.stock = Math.min(item.qty || 99, (item.stock || 0) + order.qty);
+      if (item.status === 'soldout' && item.stock > 0) item.status = 'active';
+    }
+    const otherId = order.buyerId === s.user.id ? order.sellerId : order.buyerId;
+    notify(otherId, 'order', `订单已取消：《${item ? item.title : '交易'}》×${order.qty}${reason ? '，原因：' + reason : ''}`, {
+      link: otherId === order.sellerId ? 'business' : 'orders',
+      orderId: order.id,
+      itemId: order.itemId,
+    });
+    store.save();
+    pushLog(
+      'cancel',
+      s.user,
+      `${s.user.realName} 取消了《${item ? item.title : '交易'}》的订单，库存已加回`
+    );
+    return json(res, 200, { ok: true, order: orderView(order, s.user) });
+  }
+
   /* ---------- 评分 ---------- */
   if ((m = p.match(/^\/api\/orders\/([A-Za-z0-9]+)\/rate$/)) && method === 'POST') {
     const s = requireUser(req);
@@ -1065,6 +1368,7 @@ async function api(req, res, url) {
     const order = db().orders.find((o) => o.id === m[1]);
     if (!order) throw new HttpError(404, '订单不存在');
     if (order.buyerId !== s.user.id && order.sellerId !== s.user.id) throw new HttpError(403, '你不在这个订单里');
+    if ((order.status || 'active') !== 'completed') throw new HttpError(409, '面交完成后才能评价');
     if (score == null) throw new HttpError(400, '评分需要在 1~5 之间');
     const role = order.buyerId === s.user.id ? 'buyer' : 'seller';
     if (order.rated[role]) throw new HttpError(409, '你已经评过这次交易了');

@@ -9,6 +9,8 @@ const ICONS = {
   rate: '★',
   favorite: '♡',
   soldout: '▦',
+  order: '▤',
+  price: '↓',
 };
 
 Page({
@@ -76,6 +78,11 @@ Page({
     if (n.link === 'business') return wx.navigateTo({ url: '/pages/business/business' });
     if (n.link === 'orders') return wx.navigateTo({ url: '/pages/orders/orders' });
     if (n.link === 'chat' && n.orderId) return wx.navigateTo({ url: '/pages/chat/chat?id=' + n.orderId });
+    if (n.link === 'chat' && n.itemId) {
+      return wx.navigateTo({
+        url: '/pages/chat/chat?item=' + n.itemId + (n.buyerId ? '&peer=' + n.buyerId : ''),
+      });
+    }
     if (n.orderId) return wx.navigateTo({ url: '/pages/chat/chat?id=' + n.orderId });
     if (n.itemId) return wx.navigateTo({ url: '/pages/detail/detail?id=' + n.itemId });
   },

@@ -13,8 +13,16 @@ function decorateApp(a) {
     priceText: fmt.money((Number(item.price) || 0) * (Number(a.qty) || 1)),
     timeText: fmt.timeAgo(a.createdAt),
     timeFullText: fmt.timeFull(a.createdAt),
-    statusText: a.status === 'pending' ? '等待卖家回复' : a.status === 'approved' ? '卖家已同意' : '已被拒绝',
-    statusClass: a.status === 'pending' ? 'badge-warn' : a.status === 'approved' ? '' : 'badge-danger',
+    statusText:
+      a.status === 'pending'
+        ? '等待卖家回复'
+        : a.status === 'approved'
+        ? '卖家已同意'
+        : a.status === 'withdrawn'
+        ? '已撤回'
+        : '已被拒绝',
+    statusClass:
+      a.status === 'pending' ? 'badge-warn' : a.status === 'approved' ? '' : a.status === 'withdrawn' ? 'badge-plain' : 'badge-danger',
   });
 }
 
@@ -54,6 +62,7 @@ Page({
       const d = await api.get('/api/mine/applications');
       const all = (d.applications || []).map(decorateApp);
       const visible = all.filter((a) => {
+        if (a.status === 'withdrawn') return false;
         if (a.status === 'pending') return true;
         return !a.ack;
       });
@@ -88,6 +97,29 @@ Page({
     } catch (err) {
       wx.showToast({ title: err.message, icon: 'none' });
     }
+  },
+
+  withdraw(e) {
+    const id = e.currentTarget.dataset.id;
+    const app = this.data.applications.filter((a) => a.id === id)[0];
+    if (!app) return;
+    wx.showModal({
+      title: '撤回申请',
+      content: '撤回后卖家将看不到这条申请，确定要撤回吗？',
+      confirmText: '撤回',
+      confirmColor: '#c94f3d',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          await api.post('/api/applications/' + id + '/withdraw');
+          getApp().loadNotices().catch(() => {});
+          wx.showToast({ title: '申请已撤回', icon: 'none' });
+          this.loadApplications();
+        } catch (err) {
+          wx.showToast({ title: err.message, icon: 'none' });
+        }
+      },
+    });
   },
 
   openChat(e) {

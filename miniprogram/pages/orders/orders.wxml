@@ -13,7 +13,7 @@
     <block wx:else>
       <view class="section-head">
         <view class="section-title"><text class="idx">买</text>我的购买</view>
-        <text class="sub">{{orders.length}} 笔成交</text>
+        <text class="sub">{{orders.length}} 笔订单</text>
       </view>
 
       <view wx:if="{{loading}}" class="stack">
@@ -34,23 +34,33 @@
           <view class="doc-main">
             <view class="doc-title">
               <text class="order-title" data-id="{{item.item.id}}" bindtap="goItem">{{item.itemTitle}}</text>
-              <text class="badge">已成交</text>
+              <text class="badge {{item.statusClass}}">{{item.statusText}}</text>
               <text wx:if="{{item.rated}}" class="badge badge-plain">已评价 {{item.ratedStars}}</text>
             </view>
             <view class="doc-meta">
               <text>{{item.qty}} 件 · 合计 ￥{{item.totalText}}</text>
               <text>卖家 {{item.otherName}}</text>
               <text>{{item.timeText}}</text>
+              <text wx:if="{{item.endText}}">{{item.status === 'completed' ? '完成于 ' : '取消于 '}}{{item.endText}}</text>
             </view>
             <view wx:if="{{item.lastMessage}}" class="doc-note">最新私信：{{item.lastMessage}}</view>
+            <view wx:if="{{item.status === 'cancelled'}}" class="doc-note">
+              订单已取消{{item.cancelReason ? '：' + item.cancelReason : ''}}，库存已加回商品。
+            </view>
             <view class="doc-actions">
               <view class="btn btn-sm" hover-class="hover" data-order="{{item.id}}" bindtap="openChat">
                 私信卖家{{item.messageCount ? '（' + item.messageCount + '）' : ''}}
               </view>
-              <view wx:if="{{!item.rated}}" class="btn btn-sm btn-soft" hover-class="hover" data-order="{{item.id}}" bindtap="openRate">
-                ★ 给卖家评分
-              </view>
-              <text wx:else class="badge badge-plain">感谢你的评价</text>
+              <block wx:if="{{item.status === 'active'}}">
+                <view class="btn btn-sm btn-primary" hover-class="hover" data-order="{{item.id}}" bindtap="confirmOrder">确认面交</view>
+                <view class="btn btn-sm btn-danger" hover-class="hover" data-order="{{item.id}}" bindtap="cancelOrder">取消订单</view>
+              </block>
+              <block wx:elif="{{item.status === 'completed'}}">
+                <view wx:if="{{item.canRate}}" class="btn btn-sm btn-soft" hover-class="hover" data-order="{{item.id}}" bindtap="openRate">
+                  ★ 给卖家评分
+                </view>
+                <text wx:else class="badge badge-plain">感谢你的评价</text>
+              </block>
             </view>
           </view>
         </view>

@@ -72,6 +72,27 @@ Page({
     this.setData({ activeImage: e.detail.current });
   },
 
+  previewImage(e) {
+    const item = this.data.item;
+    if (!item || !item.images || !item.images.length) return;
+    const index = Number(e.currentTarget.dataset.index) || 0;
+    wx.previewImage({ urls: item.images, current: item.images[index] || item.images[0] });
+  },
+
+  goSeller() {
+    const item = this.data.item;
+    if (!item || !item.seller) return;
+    wx.navigateTo({ url: '/pages/user/user?id=' + item.seller.id });
+  },
+
+  openInquiry() {
+    const item = this.data.item;
+    if (!item) return;
+    const app = getApp();
+    if (!app.requireLogin('/pages/detail/detail?id=' + item.id)) return;
+    wx.navigateTo({ url: '/pages/chat/chat?item=' + item.id });
+  },
+
   noop() {},
 
   back() {

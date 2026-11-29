@@ -51,6 +51,7 @@
             <view class="doc-actions">
               <block wx:if="{{item.status === 'pending'}}">
                 <text class="app-wait">卖家处理后会通知你，请稍候。</text>
+                <view class="btn btn-sm btn-danger" hover-class="hover" data-id="{{item.id}}" bindtap="withdraw">撤回申请</view>
               </block>
               <block wx:elif="{{item.status === 'approved'}}">
                 <view class="btn btn-sm btn-primary" hover-class="hover" data-id="{{item.id}}" bindtap="ack">查看订单并进入我的购买</view>

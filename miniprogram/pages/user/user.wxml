@@ -1,0 +1,113 @@
+<view class="page user-page {{isDark ? 'dark' : ''}}">
+  <view class="back-link" bindtap="goBack"><text class="back-arrow">‹</text> 返回</view>
+
+  <view wx:if="{{loading}}" class="wrap">
+    <view class="skel" style="height: 260rpx"></view>
+    <view class="skel skel-line" style="width: 40%; margin-top: 32rpx"></view>
+    <view class="skel" style="height: 300rpx; margin-top: 24rpx"></view>
+  </view>
+
+  <empty-state
+    wx:elif="{{error}}"
+    icon="!"
+    title="打不开这位同学的主页"
+    text="{{error}}"
+    action="回到集市"
+    bind:action="goBack"
+  />
+
+  <block wx:else>
+    <view class="wrap">
+      <view class="user-card">
+        <view class="avatar user-avatar" style="background:{{user.color || '#188a5a'}}">{{user.initial}}</view>
+        <view class="user-main">
+          <view class="user-name">
+            {{user.realName}}
+            <text wx:if="{{user.className}}" class="badge badge-plain">{{user.className}}</text>
+          </view>
+          <view class="user-meta">
+            <text class="stars">{{user.starsText}}</text>
+            <text>{{user.reputation ? user.reputation + ' 分' : '新人'}}</text>
+            <text>· {{user.repCount || 0}} 次评价</text>
+          </view>
+          <view class="user-meta">
+            <text wx:if="{{user.joinedText}}">{{user.joinedText}}</text>
+            <text class="mono">@{{user.username}}</text>
+          </view>
+        </view>
+        <view wx:if="{{mine}}" class="btn btn-sm" hover-class="hover" bindtap="goBusiness">我的生意</view>
+      </view>
+
+      <view class="user-stats">
+        <view class="ustat">
+          <text class="ustat-num">{{stats.listed}}</text>
+          <text class="ustat-label">在售</text>
+        </view>
+        <view class="ustat">
+          <text class="ustat-num">{{stats.sold}}</text>
+          <text class="ustat-label">卖出</text>
+        </view>
+        <view class="ustat">
+          <text class="ustat-num">{{stats.bought}}</text>
+          <text class="ustat-label">买到</text>
+        </view>
+        <view class="ustat">
+          <text class="ustat-num">{{stats.reviews}}</text>
+          <text class="ustat-label">评价</text>
+        </view>
+      </view>
+
+      <view class="section-head">
+        <view class="section-title"><text class="idx">TA</text>在售闲置</view>
+        <text class="sub">{{items.length}} 件</text>
+      </view>
+
+      <view wx:if="{{items.length}}" class="grid">
+        <view wx:for="{{items}}" wx:key="id" class="grid-cell">
+          <item-card item="{{item}}" bind:favoritechange="onFavoriteChange" />
+        </view>
+      </view>
+      <empty-state
+        wx:else
+        icon="◇"
+        title="暂时没有在售的闲置"
+        text="{{mine ? '去发布一件，让同学认识你。' : '等这位同学下次上架再来看看。'}}"
+      />
+
+      <view class="section-head">
+        <view class="section-title"><text class="idx">评</text>交易评价</view>
+        <text class="sub">{{reviews.length}} 条</text>
+      </view>
+
+      <view wx:if="{{reviews.length}}" class="review-list">
+        <view wx:for="{{reviews}}" wx:key="at" class="review">
+          <view class="review-head">
+            <view class="avatar avatar-sm" style="background:{{item.raterColor}}">{{item.raterInitial}}</view>
+            <view class="review-who">
+              <text class="review-name">{{item.raterName}}</text>
+              <text class="badge badge-plain">{{item.raterRole}}</text>
+            </view>
+            <text class="stars review-stars">{{item.starsText}}</text>
+          </view>
+          <view wx:if="{{item.comment}}" class="review-text">{{item.comment}}</view>
+          <view class="review-foot">
+            <text>{{item.itemTitle}}</text>
+            <text>{{item.timeText}}</text>
+          </view>
+        </view>
+      </view>
+      <empty-state
+        wx:else
+        icon="★"
+        title="还没有交易评价"
+        text="完成一次面交后，双方可以互相打分。"
+      />
+
+      <view class="foot">
+        <text>拾集 · 校园面交</text>
+        <text class="spacer"></text>
+        <text class="mono">CAMPUS LOOP</text>
+      </view>
+    </view>
+  </block>
+</view>

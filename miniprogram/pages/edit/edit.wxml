@@ -1,0 +1,160 @@
+<view class="page {{isDark ? 'dark' : ''}}">
+  <view class="back-link" bindtap="goBack"><text class="back-arrow">‹</text> 返回</view>
+
+  <view wx:if="{{loading}}" class="wrap">
+    <view class="skel" style="height: 520rpx"></view>
+    <view class="skel skel-line" style="width: 60%; margin-top: 32rpx"></view>
+    <view class="skel skel-line" style="width: 90%; margin-top: 20rpx"></view>
+  </view>
+
+  <empty-state
+    wx:elif="{{error}}"
+    icon="!"
+    title="无法编辑这件闲置"
+    text="{{error}}"
+    action="返回我的生意"
+    bind:action="goBack"
+  />
+
+  <block wx:else>
+    <view class="wrap">
+      <view class="section-head">
+        <view class="section-title"><text class="idx">改</text>编辑闲置</view>
+        <text class="sub">改价、补货、换图都会立即生效</text>
+      </view>
+
+      <view class="panel">
+        <view class="panel-body publish-body">
+          <view class="field">
+            <view class="label">商品图片 <text class="hint">第一张作为封面 · 最多 5 张</text></view>
+            <view class="uploader">
+              <view wx:for="{{images}}" wx:key="path" class="thumb">
+                <image class="thumb-img" src="{{item.path}}" mode="aspectFill" data-index="{{index}}" bindtap="previewImage" />
+                <view wx:if="{{item.loading}}" class="thumb-mask"><text>上传中…</text></view>
+                <view wx:elif="{{item.failed}}" class="thumb-mask fail"><text>上传失败</text></view>
+                <view class="thumb-x" data-index="{{index}}" catchtap="removeImage">×</view>
+                <view wx:if="{{index === 0}}" class="thumb-cover">封面</view>
+              </view>
+              <view wx:if="{{images.length < 5}}" class="thumb add" hover-class="hover" bindtap="chooseImages">
+                <text class="add-plus">＋</text>
+                <text class="add-text">{{images.length ? '继续添加' : '添加图片'}}</text>
+              </view>
+            </view>
+            <view class="hint-text">删除旧图后再添加新图，保存后立即替换。</view>
+          </view>
+
+          <view class="field">
+            <view class="label">商品名称</view>
+            <input
+              class="input"
+              value="{{title}}"
+              maxlength="60"
+              placeholder="例如：高等数学 第七版 教材（几乎全新）"
+              placeholder-class="input-placeholder"
+              bindinput="onTitleInput"
+            />
+          </view>
+
+          <view class="field">
+            <view class="label">商品描述 <text class="hint">只写商品本身，40~70 字</text></view>
+            <textarea
+              class="textarea publish-desc"
+              value="{{description}}"
+              maxlength="1200"
+              placeholder="简单描述是什么、成色和可见细节…"
+              placeholder-class="input-placeholder"
+              bindinput="onDescInput"
+            />
+          </view>
+
+          <view class="field">
+            <view class="label">新旧程度</view>
+            <view class="condition-row">
+              <view class="condition-slider-wrap">
+                <slider
+                  class="condition-slider"
+                  min="5"
+                  max="10"
+                  step="1"
+                  value="{{condition}}"
+                  activeColor="{{isDark ? '#3ecf8e' : '#188a5a'}}"
+                  backgroundColor="{{isDark ? '#2a342f' : '#e4ded2'}}"
+                  block-size="26"
+                  block-color="{{isDark ? '#e9eeeb' : '#ffffff'}}"
+                  bindchange="onCondition"
+                />
+              </view>
+              <view class="condition-value">
+                <text class="condition-num">{{condition}}</text>
+                <text class="condition-unit">/10 · {{conditionText}}</text>
+              </view>
+            </view>
+            <view class="chip-row-wrap condition-chips">
+              <view
+                wx:for="{{conditions}}"
+                wx:key="value"
+                class="chip {{condition === item.value ? 'active' : ''}}"
+                data-value="{{item.value}}"
+                bindtap="onQuickCondition"
+              >{{item.value}} · {{item.text}}</view>
+            </view>
+          </view>
+
+          <view class="field">
+            <view class="label">商品类别</view>
+            <view class="chip-row-wrap">
+              <view
+                wx:for="{{categories}}"
+                wx:key="*this"
+                class="chip {{category === item ? 'active' : ''}}"
+                data-name="{{item}}"
+                bindtap="onCategory"
+              >{{item}}</view>
+            </view>
+          </view>
+
+          <view class="form-grid">
+            <view class="field">
+              <view class="label">可售库存 <text class="hint">已售 {{soldCount}} 件</text></view>
+              <view class="qty-stepper">
+                <view class="qty-btn" hover-class="hover" data-step="-1" bindtap="stepStock">−</view>
+                <input class="qty-input" type="number" value="{{stock}}" bindinput="onStockInput" />
+                <view class="qty-btn" hover-class="hover" data-step="1" bindtap="stepStock">+</view>
+              </view>
+            </view>
+            <view class="field">
+              <view class="label">价格</view>
+              <view class="price-box">
+                <text class="price-cur">￥</text>
+                <input
+                  class="price-input"
+                  type="digit"
+                  value="{{price}}"
+                  placeholder="0.00"
+                  placeholder-class="input-placeholder"
+                  bindinput="onPriceInput"
+                />
+              </view>
+            </view>
+          </view>
+
+          <slide-confirm
+            id="editSlide"
+            label="滑动保存修改"
+            busy-label="保存中…"
+            done-label="已保存"
+            busy="{{submitting}}"
+            bind:confirm="saveConfirm"
+          />
+          <view class="hint-text">库存填 0 会让商品显示为已售罄；从 0 改成大于 0 会重新上架。降价会通知收藏了这件闲置的同学。</view>
+        </view>
+      </view>
+
+      <view class="foot">
+        <text>拾集 · 卖东西也要好好说话</text>
+        <text class="spacer"></text>
+        <text class="mono">EDIT LISTING</text>
+      </view>
+    </view>
+  </block>
+</view>

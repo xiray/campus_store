@@ -26,7 +26,7 @@
         bindchange="onSwiperChange"
       >
         <swiper-item wx:for="{{item.images}}" wx:for-item="src" wx:key="*this">
-          <image class="gallery-img" src="{{src}}" mode="aspectFill" />
+          <image class="gallery-img" src="{{src}}" mode="aspectFill" data-index="{{index}}" bindtap="previewImage" />
         </swiper-item>
       </swiper>
       <view wx:else class="gallery-empty">
@@ -73,12 +73,13 @@
           </view>
         </view>
 
-        <view class="seller-card">
+        <view class="seller-card" bindtap="goSeller">
           <view class="avatar avatar-lg" style="background:{{item.sellerColor}}">{{item.sellerInitial}}</view>
           <view class="seller-main">
             <view class="seller-name">
               {{item.sellerName}}
               <text wx:if="{{item.seller.className}}" class="badge badge-plain seller-class">{{item.seller.className}}</text>
+              <text class="seller-more">主页 ›</text>
             </view>
             <view class="seller-meta">
               <text class="stars">{{item.starsText}}</text>
@@ -122,6 +123,10 @@
       <view class="fav-action" bindtap="toggleFav">
         <text class="fav-heart {{item.favorite ? 'on' : ''}}">{{item.favorite ? '♥' : '♡'}}</text>
         <text class="fav-label">收藏</text>
+      </view>
+      <view wx:if="{{!item.mine && item.status === 'active'}}" class="fav-action" bindtap="openInquiry">
+        <text class="chat-ico">◔</text>
+        <text class="fav-label">问卖家</text>
       </view>
       <view wx:if="{{item.mine}}" class="btn btn-primary grow" hover-class="hover" bindtap="goBusiness">我的生意</view>
       <view wx:elif="{{item.status !== 'active'}}" class="btn btn-primary grow disabled">已售罄</view>
@@ -193,7 +198,7 @@
         busy="{{submitting}}"
         bind:confirm="applyConfirm"
       />
-      <view class="hint-text apply-hint">同意后你会收到通知，可以在「我的购买」里和卖家私信。</view>
+      <view class="hint-text apply-hint">同意后会生成订单并扣减库存，在「我的购买」里可以继续私信卖家。</view>
     </view>
   </view>
 

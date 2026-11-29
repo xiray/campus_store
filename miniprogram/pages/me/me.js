@@ -172,7 +172,7 @@ Page({
     wx.showModal({
       title: '关于拾集',
       content:
-        '拾集 · 校园二手集市（小程序版）\n只属于本校同学的二手交易平台。\n服务端：' +
+        '拾集 · 校园二手集市（小程序版 v1.1）\n只属于本校同学的二手交易平台。\n服务端：' +
         config.getBaseUrl() +
         '\n\n数据仅用于校内演示，交易请当面验货。',
       showCancel: false,

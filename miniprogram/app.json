@@ -12,7 +12,9 @@
     "pages/chat/chat",
     "pages/notifications/notifications",
     "pages/leaderboard/leaderboard",
-    "pages/guide/guide"
+    "pages/guide/guide",
+    "pages/edit/edit",
+    "pages/user/user"
   ],
   "window": {
     "backgroundTextStyle": "dark",

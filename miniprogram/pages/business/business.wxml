@@ -57,7 +57,11 @@
                 <text>{{sale.item.timeText}}</text>
               </view>
             </view>
-            <view wx:if="{{sale.item.status === 'active'}}" class="btn btn-sm btn-ghost" hover-class="hover" data-id="{{sale.item.id}}" bindtap="openDelist">下架</view>
+            <view class="biz-acts">
+              <view wx:if="{{sale.inquiryCount}}" class="btn btn-sm btn-soft" hover-class="hover" data-id="{{sale.item.id}}" bindtap="openInquiries">咨询 {{sale.inquiryCount}}</view>
+              <view wx:if="{{sale.item.status !== 'removed'}}" class="btn btn-sm btn-ghost" hover-class="hover" data-id="{{sale.item.id}}" bindtap="editItem">编辑</view>
+              <view wx:if="{{sale.item.status === 'active'}}" class="btn btn-sm btn-ghost" hover-class="hover" data-id="{{sale.item.id}}" bindtap="openDelist">下架</view>
+            </view>
           </view>
 
           <view class="biz-apps">
@@ -87,6 +91,37 @@
                   bindtap="openChat"
                 >私信</view>
                 <text wx:else class="muted app-done">已结束</text>
+              </view>
+            </view>
+          </view>
+
+          <view wx:if="{{sale.orders.length}}" class="biz-orders">
+            <view class="biz-orders-title">成交订单</view>
+            <view wx:for="{{sale.orders}}" wx:key="id" wx:for-item="order" class="app-row">
+              <view class="avatar avatar-sm" style="background:{{order.buyerColor}}">{{order.buyerInitial}}</view>
+              <view class="app-main">
+                <view class="app-line">
+                  <text class="app-name">{{order.buyerName}}</text>
+                  <text class="app-qty">×{{order.qty}}</text>
+                  <text class="app-qty">￥{{order.amountText}}</text>
+                  <text class="badge {{order.statusClass}}">{{order.statusText}}</text>
+                </view>
+                <view class="app-note">下单 {{order.timeText}}{{order.cancelReason ? ' · 取消原因：' + order.cancelReason : ''}}</view>
+              </view>
+              <view class="app-acts">
+                <view class="btn btn-sm" hover-class="hover" data-order="{{order.id}}" bindtap="openChat">私信</view>
+                <block wx:if="{{order.status === 'active'}}">
+                  <view class="btn btn-sm btn-primary" hover-class="hover" data-order="{{order.id}}" bindtap="confirmOrder">确认面交</view>
+                  <view class="btn btn-sm btn-danger" hover-class="hover" data-order="{{order.id}}" bindtap="cancelOrder">取消</view>
+                </block>
+                <view
+                  wx:elif="{{order.status === 'completed' && !order.rated}}"
+                  class="btn btn-sm btn-soft"
+                  hover-class="hover"
+                  data-order="{{order.id}}"
+                  bindtap="openRateOrder"
+                >★ 评价买家</view>
+                <text wx:elif="{{order.status === 'completed'}}" class="muted app-done">已评价</text>
               </view>
             </view>
           </view>
@@ -184,6 +219,86 @@
         busy="{{delistSubmitting}}"
         bind:confirm="confirmDelist"
       />
+    </view>
+  </view>
+
+  <view class="mask {{inquiriesOpen ? 'show' : ''}}" bindtap="closeInquiries" catchtouchmove="noop"></view>
+  <view class="sheet {{inquiriesOpen ? 'show' : ''}}">
+    <view wx:if="{{inquirySale}}">
+      <view class="sheet-head">
+        <view class="grow">
+          <view class="sheet-title">买家咨询 · {{inquirySale.inquiryCount}}</view>
+          <view class="sheet-sub">{{inquirySale.item.title}}</view>
+        </view>
+        <view class="sheet-close" bindtap="closeInquiries">×</view>
+      </view>
+      <view class="sheet-scroll">
+        <view
+          wx:for="{{inquirySale.inquiries}}"
+          wx:key="buyerId"
+          class="inq-row"
+          data-buyer="{{item.buyerId}}"
+          bindtap="openInquiryChat"
+        >
+          <view class="avatar avatar-sm" style="background:{{item.buyerColor}}">{{item.buyerInitial}}</view>
+          <view class="inq-main">
+            <view class="inq-name">
+              {{item.buyerName}}
+              <text wx:if="{{item.buyerClass}}" class="badge badge-plain">{{item.buyerClass}}</text>
+              <text class="inq-count">{{item.count}} 条</text>
+            </view>
+            <view class="inq-last">{{item.lastText}}</view>
+          </view>
+          <view class="inq-side">
+            <text class="inq-time">{{item.timeText}}</text>
+            <text class="inq-go">回复 ›</text>
+          </view>
+        </view>
+        <empty-state
+          wx:if="{{!inquirySale.inquiries.length}}"
+          icon="◔"
+          title="还没有买家咨询"
+          text="买家在详情页点「问卖家」，消息会出现在这里。"
+        />
+      </view>
+    </view>
+  </view>
+
+  <view class="mask {{rateOpen ? 'show' : ''}}" bindtap="closeRate" catchtouchmove="noop"></view>
+  <view class="sheet {{rateOpen ? 'show' : ''}}">
+    <view wx:if="{{rateOrder}}">
+      <view class="sheet-head">
+        <view class="grow">
+          <view class="sheet-title">给买家评个分</view>
+          <view class="sheet-sub">{{rateOrder.itemTitle}} · {{rateOrder.buyerName}}</view>
+        </view>
+        <view class="sheet-close" bindtap="closeRate">×</view>
+      </view>
+      <view class="rate-stars">
+        <view
+          wx:for="{{stars}}"
+          wx:key="*this"
+          class="rate-star {{score >= item ? 'on' : ''}}"
+          data-score="{{item}}"
+          bindtap="pickStar"
+        >★</view>
+      </view>
+      <view class="rate-text">{{score}} 星 · {{scoreText}}</view>
+      <view class="field">
+        <view class="label">说点什么 <text class="hint">选填</text></view>
+        <textarea
+          class="textarea"
+          value="{{comment}}"
+          maxlength="120"
+          placeholder="买家沟通顺畅吗？面交准时吗？"
+          placeholder-class="input-placeholder"
+          bindinput="onComment"
+        />
+      </view>
+      <view class="btn btn-primary btn-block {{rating ? 'disabled' : ''}}" hover-class="hover" bindtap="submitRate">
+        {{rating ? '提交中…' : '提交评分'}}
+      </view>
+      <view class="hint-text rate-hint">评分会计入买家的信誉度，之后不能修改。</view>
     </view>
   </view>
 </view>

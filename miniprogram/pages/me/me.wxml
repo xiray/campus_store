@@ -120,6 +120,14 @@
         </view>
         <view class="menu-arrow">›</view>
       </view>
+      <view class="menu-item" data-url="/pages/user/user?id={{user.id}}" bindtap="goPage">
+        <view class="menu-ico">◈</view>
+        <view class="menu-body">
+          <view class="menu-label">我的主页</view>
+          <view class="menu-sub">同学看到的在售闲置和交易评价</view>
+        </view>
+        <view class="menu-arrow">›</view>
+      </view>
       <view class="menu-item" data-url="/pages/guide/guide" bindtap="goPage">
         <view class="menu-ico">?</view>
         <view class="menu-body">
@@ -132,7 +140,7 @@
         <view class="menu-ico">i</view>
         <view class="menu-body">
           <view class="menu-label">关于拾集</view>
-          <view class="menu-sub">v1.0 · 校园二手集市小程序版</view>
+          <view class="menu-sub">v1.1 · 校园二手集市小程序版</view>
         </view>
         <view class="menu-arrow">›</view>
       </view>

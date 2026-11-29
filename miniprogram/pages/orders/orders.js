@@ -18,6 +18,9 @@ function decorateOrder(o) {
     timeText: fmt.timeAgo(o.createdAt),
     timeFullText: fmt.timeFull(o.createdAt),
     ratedStars: '★'.repeat(o.myRating || 0),
+    statusText: o.status === 'completed' ? '已完成' : o.status === 'cancelled' ? '已取消' : '进行中',
+    statusClass: o.status === 'completed' ? '' : o.status === 'cancelled' ? 'badge-plain' : 'badge-warn',
+    endText: o.status === 'completed' ? fmt.timeFull(o.completedAt) : o.status === 'cancelled' ? fmt.timeFull(o.cancelledAt) : '',
   });
 }
 
@@ -87,6 +90,7 @@ Page({
     const id = e.currentTarget.dataset.order;
     const order = this.data.orders.filter((o) => o.id === id)[0];
     if (!order) return;
+    if (!order.canRate) return wx.showToast({ title: '面交完成后才能评价', icon: 'none' });
     this.setData({
       rateOpen: true,
       rateOrder: order,
@@ -94,6 +98,54 @@ Page({
       scoreText: RATE_WORDS[5],
       comment: '',
       submitting: false,
+    });
+  },
+
+  confirmOrder(e) {
+    const id = e.currentTarget.dataset.order;
+    const order = this.data.orders.filter((o) => o.id === id)[0];
+    if (!order) return;
+    wx.showModal({
+      title: '确认面交完成',
+      content: '确认已经当面验货并完成交易？确认后订单结束，双方可以互相评价。',
+      confirmText: '确认完成',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          await api.post('/api/orders/' + id + '/confirm');
+          getApp().loadNotices().catch(() => {});
+          wx.showToast({ title: '交易已完成，可以评价了', icon: 'none' });
+          this.loadOrders();
+        } catch (err) {
+          wx.showToast({ title: err.message, icon: 'none' });
+        }
+      },
+    });
+  },
+
+  cancelOrder(e) {
+    const id = e.currentTarget.dataset.order;
+    const order = this.data.orders.filter((o) => o.id === id)[0];
+    if (!order) return;
+    wx.showModal({
+      title: '取消这笔订单',
+      content: '取消后库存会加回商品，确定要取消吗？',
+      editable: true,
+      placeholderText: '取消原因（选填）',
+      confirmText: '取消订单',
+      confirmColor: '#c94f3d',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          await api.post('/api/orders/' + id + '/cancel', { reason: (res.content || '').trim() });
+          getApp().globalData.feedDirty = true;
+          getApp().loadNotices().catch(() => {});
+          wx.showToast({ title: '订单已取消', icon: 'none' });
+          this.loadOrders();
+        } catch (err) {
+          wx.showToast({ title: err.message, icon: 'none' });
+        }
+      },
     });
   },
 

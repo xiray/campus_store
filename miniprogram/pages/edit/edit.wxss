@@ -1,0 +1,5 @@
+@import "../publish/publish.wxss";
+
+.page {
+  padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
+}
