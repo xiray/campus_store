@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const image = require('../../utils/image');
 const themeUtil = require('../../utils/theme');
 
 const DAYS = [
@@ -95,7 +96,7 @@ Page({
         page,
         size: 12,
       });
-      const items = (d.items || []).map(fmt.decorateItem);
+      const items = await image.localizeItems((d.items || []).map(fmt.decorateItem), ['cover']);
       const counts = {};
       (d.catStats || []).forEach((c) => {
         counts[c.name] = c.count;

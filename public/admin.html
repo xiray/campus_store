@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f5f0">
+<title>管理后台 · 拾集</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23188a5a'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3E%E6%8B%BE%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f7f5f0;
+    --bg-tint: #efece3;
+    --surface: #ffffff;
+    --surface-2: #fbfaf6;
+    --text: #1c2320;
+    --text-2: #5c6763;
+    --text-3: #8b958f;
+    --line: #e4ded2;
+    --line-strong: #d6cfc0;
+    --accent: #188a5a;
+    --accent-strong: #0f6f48;
+    --accent-soft: #e4f3ea;
+    --accent-ink: #0c5a3a;
+    --danger: #c94f3d;
+    --danger-soft: #fbece9;
+    --warn-bg: #fdf6e3;
+    --warn-line: #ecd9a8;
+    --warn-ink: #7a5a12;
+    --mono: "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --shadow: 0 24px 60px -32px rgba(28, 35, 32, .38);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1412;
+      --bg-tint: #131a17;
+      --surface: #171d1a;
+      --surface-2: #1b2320;
+      --text: #e9eeeb;
+      --text-2: #9aa8a2;
+      --text-3: #6f7d77;
+      --line: #2a342f;
+      --line-strong: #38453f;
+      --accent: #3ecf8e;
+      --accent-strong: #2fae76;
+      --accent-soft: #15291f;
+      --accent-ink: #8fe6bd;
+      --danger: #f07b68;
+      --danger-soft: #2b1a17;
+      --warn-bg: #241f12;
+      --warn-line: #4a3d1c;
+      --warn-ink: #e0c37a;
+      --shadow: 0 24px 60px -32px rgba(0, 0, 0, .7);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(circle at 12% -8%, var(--accent-soft), transparent 38%),
+      radial-gradient(circle at 92% 4%, var(--bg-tint), transparent 36%),
+      var(--bg);
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  ::selection { background: var(--accent-soft); color: var(--accent-ink); }
+
+  /* ---------- 登录 ---------- */
+  .login-view {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 32px 20px;
+  }
+  .login-card {
+    width: min(430px, 100%);
+    padding: 36px 34px 30px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .mark {
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    border-radius: 18px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    box-shadow: 0 12px 26px -12px rgba(24, 138, 90, .8);
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 2.4px;
+    color: var(--text-3);
+  }
+  .login-card h1 { margin: 18px 0 4px; font-size: 25px; letter-spacing: -.4px; }
+  .login-card .lead { margin: 0 0 24px; color: var(--text-2); font-size: 13.5px; }
+  .field { display: grid; gap: 7px; margin-bottom: 16px; }
+  .field > span { font-size: 12px; color: var(--text-3); }
+  .input {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 13px;
+    background: var(--surface-2);
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+    background: var(--surface);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 18px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .12s, background .15s, border-color .15s, color .15s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--accent-strong); }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn[disabled]:hover { background: var(--accent); }
+  .btn.block { width: 100%; height: 46px; border-radius: 13px; font-size: 14px; }
+  .btn.ghost {
+    background: transparent;
+    border-color: var(--line-strong);
+    color: var(--text-2);
+  }
+  .btn.ghost:hover { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
+  .btn.danger { background: var(--danger); }
+  .btn.danger:hover { filter: brightness(.94); }
+  .login-foot {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px dashed var(--line);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .6px;
+    color: var(--text-3);
+  }
+  .form-error {
+    display: none;
+    margin: -4px 0 14px;
+    padding: 9px 12px;
+    border: 1px solid var(--danger);
+    border-radius: 10px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: 12.5px;
+  }
+  .form-error.show { display: block; }
+
+  /* ---------- 后台 ---------- */
+  .app-view { display: none; }
+  .app-view.show { display: block; }
+  .login-view.hide { display: none; }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 12px 22px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .brand .mark { width: 38px; height: 38px; border-radius: 12px; font-size: 19px; box-shadow: none; }
+  .brand-title { font-weight: 700; font-size: 14.5px; line-height: 1.2; }
+  .brand-sub { font-family: var(--mono); font-size: 9.5px; letter-spacing: 1.6px; color: var(--text-3); }
+  .topbar .spacer { flex: 1; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 11px;
+    color: var(--text-2);
+    font-family: var(--mono);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+  .dot.ok { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .icon-btn:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 26px 22px 46px; }
+  .page-head { display: flex; align-items: flex-end; gap: 18px; margin-bottom: 20px; }
+  .page-head h1 { margin: 4px 0 0; font-size: clamp(22px, 3.4vw, 29px); letter-spacing: -.6px; line-height: 1.2; }
+  .page-head p { margin: 6px 0 0; color: var(--text-2); font-size: 13.5px; }
+  .page-head .spacer { flex: 1; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat {
+    padding: 14px 16px 13px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  .stat .k { font-size: 11.5px; color: var(--text-3); }
+  .stat .v {
+    margin-top: 4px;
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -.5px;
+    line-height: 1.15;
+  }
+  .stat .v small { margin-left: 3px; font-size: 11px; font-weight: 400; color: var(--text-3); }
+  .stat.accent .v { color: var(--accent); }
+
+  .warn {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding: 12px 15px;
+    border: 1px solid var(--warn-line);
+    border-radius: 13px;
+    background: var(--warn-bg);
+    color: var(--warn-ink);
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+  .warn svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .card + .card { margin-top: 18px; }
+  .card-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .card-title { display: flex; align-items: baseline; gap: 9px; font-size: 14px; font-weight: 700; }
+  .card-title .count { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--text-3); }
+  .card-head .spacer { flex: 1; }
+  .search {
+    position: relative;
+    width: 220px;
+    max-width: 100%;
+  }
+  .search svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 14px;
+    color: var(--text-3);
+    pointer-events: none;
+  }
+  .search input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px 0 33px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--surface-2);
+    outline: none;
+    font-size: 13px;
+  }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn.small { height: 36px; padding: 0 13px; font-size: 12.5px; border-radius: 10px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 860px; }
+  thead th {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text-3);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .4px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr { transition: background .12s; }
+  tbody tr:hover { background: var(--surface-2); }
+  .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .avatar {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .who .name { font-weight: 600; font-size: 13.5px; }
+  .who .handle { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
+  .muted { color: var(--text-3); }
+  .mono { font-family: var(--mono); }
+  .time { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-family: var(--mono);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+  }
+  .badge.live { border-color: transparent; background: var(--accent-soft); color: var(--accent-ink); }
+  .pw-cell { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+  .pw {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: .3px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    word-break: break-all;
+  }
+  .pw.hidden { letter-spacing: 2px; color: var(--text-3); }
+  .pw.none { border-style: dashed; color: var(--text-3); font-size: 11.5px; letter-spacing: 0; font-family: inherit; }
+  .pw-actions { display: flex; gap: 4px; }
+  .mini {
+    width: 27px;
+    height: 27px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+    transition: color .12s, border-color .12s, background .12s;
+  }
+  .mini:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .mini svg { width: 14px; height: 14px; }
+  .ops { display: flex; gap: 6px; justify-content: flex-end; }
+
+  .logs { padding: 6px 18px 14px; }
+  .log-row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px dashed var(--line);
+    font-size: 12.5px;
+  }
+  .log-row:last-child { border-bottom: 0; }
+  .log-row .t { flex: none; width: 132px; font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
+  .log-row .x { color: var(--text-2); min-width: 0; }
+  .empty { padding: 34px 18px; text-align: center; color: var(--text-3); font-size: 13px; }
+
+  footer {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 6px 22px 30px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.2px;
+    color: var(--text-3);
+  }
+
+  /* ---------- 弹窗 / 提示 ---------- */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: none;
+    place-items: center;
+    padding: 20px;
+    background: rgba(16, 22, 19, .45);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+  .modal-mask.show { display: grid; }
+  .modal {
+    width: min(400px, 100%);
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .5);
+    animation: pop .18s ease-out;
+  }
+  @keyframes pop {
+    from { transform: translateY(8px) scale(.98); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+  .modal h2 { margin: 0 0 4px; font-size: 17px; }
+  .modal .sub { margin: 0 0 18px; color: var(--text-2); font-size: 12.5px; }
+  .modal .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .modal .hint { margin: 9px 0 0; font-size: 11.5px; color: var(--text-3); }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 30px;
+    z-index: 80;
+    transform: translate(-50%, 14px);
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: #1c2320;
+    color: #f3f6f4;
+    font-size: 12.5px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    box-shadow: 0 14px 34px -14px rgba(0, 0, 0, .6);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-color-scheme: dark) {
+    .toast { background: #2b3531; }
+  }
+
+  @media (max-width: 860px) {
+    .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .page-head { align-items: flex-start; flex-direction: column; gap: 10px; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 18px 14px 36px; }
+    .topbar-inner { padding: 10px 14px; }
+    .brand-sub, .topbar .chip { display: none; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .card-head { padding: 12px 14px; }
+    .search { width: 100%; order: 3; }
+    .log-row .t { width: 92px; }
+    .login-card { padding: 28px 22px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<section class="login-view" id="loginView">
+  <form class="login-card" id="loginForm" autocomplete="off">
+    <div class="mark">拾</div>
+    <div class="eyebrow" style="margin-top:18px">CAMPUS LOOP · ADMIN</div>
+    <h1>管理后台</h1>
+    <p class="lead">登录后可查看全部注册账号与密码。口令与监控接口共用。</p>
+    <label class="field">
+      <span>管理员口令</span>
+      <input class="input" id="loginPassword" type="password" placeholder="请输入管理员口令" autocomplete="current-password">
+    </label>
+    <p class="form-error" id="loginError"></p>
+    <button class="btn block" id="loginBtn" type="submit">进入后台</button>
+    <p class="login-foot">口令由服务端环境变量 MONITOR_PASSWORD 配置，默认 sasu123456</p>
+  </form>
+</section>
+
+<!-- 后台 -->
+<section class="app-view" id="appView">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="mark">拾</div>
+        <div>
+          <div class="brand-title">管理后台</div>
+          <div class="brand-sub">CAMPUS LOOP · ADMIN</div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <span class="chip" id="serverChip"><span class="dot"></span><span id="serverChipText">连接中…</span></span>
+      <button class="icon-btn" id="refreshBtn" type="button" title="刷新数据" aria-label="刷新数据">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <button class="icon-btn" id="logoutBtn" type="button" title="退出登录" aria-label="退出登录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">账号与密码</div>
+        <h1>全部注册账号</h1>
+        <p>共 <b id="totalUsers">0</b> 个账号；明文密码来自注册、登录或管理员重置时记录。</p>
+      </div>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="warn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+      <span>本页会明文展示账号密码，仅供校园演示和找回使用。正式环境不应这样存储密码，也不要把这一页暴露到公网。</span>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">账号列表 <span class="count" id="userCount"></span></div>
+        <div class="spacer"></div>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="searchInput" type="search" placeholder="搜索用户名 / 姓名 / 班级" autocomplete="off">
+        </div>
+        <button class="btn ghost small" id="toggleAllBtn" type="button">显示全部密码</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>用户</th>
+              <th>班级</th>
+              <th>密码</th>
+              <th>注册时间</th>
+              <th>最近登录</th>
+              <th>数据</th>
+              <th style="text-align:right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="emptyUsers" hidden>没有匹配的账号</div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">最近动态 <span class="count" id="logCount"></span></div>
+      </div>
+      <div class="logs" id="logList"></div>
+    </section>
+  </main>
+
+  <footer>拾集 · 校园二手集市 · 管理后台 · <span id="year"></span></footer>
+</section>
+
+<!-- 重置密码 -->
+<div class="modal-mask" id="modalMask">
+  <form class="modal" id="resetForm">
+    <h2>重置密码</h2>
+    <p class="sub" id="resetSub">为账号设置一个新密码。</p>
+    <label class="field">
+      <span>新密码</span>
+      <input class="input" id="resetPassword" type="text" autocomplete="off" spellcheck="false">
+    </label>
+    <p class="hint" id="resetHint">重置后，该账号已登录的会话会全部失效。</p>
+    <p class="form-error" id="resetError"></p>
+    <div class="row">
+      <button class="btn ghost" type="button" id="resetCancel">取消</button>
+      <button class="btn danger" type="submit" id="resetConfirm">确认重置</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const $ = (sel) => document.querySelector(sel);
+  const loginView = $('#loginView');
+  const appView = $('#appView');
+  const loginForm = $('#loginForm');
+  const loginPassword = $('#loginPassword');
+  const loginError = $('#loginError');
+  const loginBtn = $('#loginBtn');
+  const userRows = $('#userRows');
+  const emptyUsers = $('#emptyUsers');
+  const statsEl = $('#stats');
+  const logList = $('#logList');
+  const toggleAllBtn = $('#toggleAllBtn');
+  const searchInput = $('#searchInput');
+  const modalMask = $('#modalMask');
+  const resetForm = $('#resetForm');
+  const resetPassword = $('#resetPassword');
+  const resetError = $('#resetError');
+  const resetSub = $('#resetSub');
+  const toastEl = $('#toast');
+
+  const state = {
+    users: [],
+    logs: [],
+    overview: null,
+    showAll: false,
+    revealed: new Set(),
+    query: '',
+    resetTarget: null,
+  };
+
+  const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.2A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.7 17.7 0 0 1-2.4 3.4"/><path d="M6.6 6.6A17.6 17.6 0 0 0 2 12s3.5 7 10 7a10.8 10.8 0 0 0 5.4-1.4"/><path d="m2 2 20 20"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const ICON_KEY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3"/><path d="m17 6 2.5 2.5"/><path d="m14 9 2.5 2.5"/></svg>';
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (ts) => {
+    if (!ts) return '—';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return '—';
+    const pad = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  };
+
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  async function request(path, options) {
+    const res = await fetch(path, Object.assign({ credentials: 'same-origin' }, options));
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (res.status === 401) {
+      showLogin();
+      throw new Error((data && data.error) || '登录已过期，请重新登录');
+    }
+    if (!res.ok) throw new Error((data && data.error) || '请求失败（HTTP ' + res.status + '）');
+    return data || {};
+  }
+
+  function showLogin() {
+    state.revealed.clear();
+    state.showAll = false;
+    toggleAllBtn.textContent = '显示全部密码';
+    appView.classList.remove('show');
+    loginView.classList.remove('hide');
+    loginPassword.focus();
+  }
+
+  async function showApp() {
+    loginView.classList.add('hide');
+    appView.classList.add('show');
+    await loadAll();
+  }
+
+  function setServerChip(ok, text) {
+    const chip = $('#serverChip');
+    chip.querySelector('.dot').className = 'dot' + (ok ? ' ok' : '');
+    $('#serverChipText').textContent = text;
+  }
+
+  async function loadAll() {
+    try {
+      const [users, overview, logs] = await Promise.all([
+        request('/api/monitor/users'),
+        request('/api/monitor/overview'),
+        request('/api/monitor/logs'),
+      ]);
+      state.users = users.users || [];
+      state.overview = overview;
+      state.logs = logs.logs || [];
+      renderStats();
+      renderUsers();
+      renderLogs();
+      setServerChip(true, 'API 正常');
+      $('#totalUsers').textContent = users.total != null ? users.total : state.users.length;
+    } catch (err) {
+      setServerChip(false, '加载失败');
+      if (!/登录/.test(err.message)) toast(err.message);
+    }
+  }
+
+  function renderStats() {
+    const s = (state.overview && state.overview.stats) || {};
+    const cards = [
+      { k: '注册账号', v: s.users, cls: 'accent' },
+      { k: '在售商品', v: s.items },
+      { k: '待处理申请', v: s.pending },
+      { k: '订单', v: s.orders },
+      { k: '当前在线', v: s.online, cls: 'accent', suffix: '人' },
+    ];
+    statsEl.innerHTML = cards.map((c) =>
+      '<div class="stat ' + (c.cls || '') + '"><div class="k">' + c.k + '</div><div class="v">' +
+      (c.v == null ? '—' : esc(c.v)) + (c.suffix ? '<small>' + c.suffix + '</small>' : '') + '</div></div>'
+    ).join('');
+  }
+
+  function visibleUsers() {
+    const q = state.query.trim().toLowerCase();
+    if (!q) return state.users;
+    return state.users.filter((u) =>
+      (u.username || '').toLowerCase().includes(q) ||
+      (u.realName || '').toLowerCase().includes(q) ||
+      (u.className || '').toLowerCase().includes(q)
+    );
+  }
+
+  function passwordCell(u) {
+    if (!u.hasPassword) {
+      return '<span class="pw none">未记录（用户登录后自动补上）</span>';
+    }
+    const show = state.showAll || state.revealed.has(u.id);
+    const text = show ? esc(u.password) : '••••••';
+    return '<span class="pw' + (show ? '' : ' hidden') + '">' + text + '</span>' +
+      '<span class="pw-actions">' +
+        '<button class="mini" type="button" data-act="toggle" data-id="' + esc(u.id) + '" title="' + (show ? '隐藏' : '显示') + '密码">' + (show ? ICON_EYE_OFF : ICON_EYE) + '</button>' +
+        '<button class="mini" type="button" data-act="copy" data-id="' + esc(u.id) + '" title="复制密码">' + ICON_COPY + '</button>' +
+      '</span>';
+  }
+
+  function renderUsers() {
+    const list = visibleUsers();
+    $('#userCount').textContent = list.length + ' / ' + state.users.length;
+    emptyUsers.hidden = list.length > 0;
+    userRows.innerHTML = list.map((u) => {
+      const initial = (u.realName || u.username || '?').slice(0, 1);
+      return '<tr>' +
+        '<td><div class="who"><div class="avatar" style="background:' + esc(u.color || '#188a5a') + '">' + esc(initial) + '</div>' +
+          '<div><div class="name">' + esc(u.realName || '未填写') + '</div><div class="handle">@' + esc(u.username) + ' · ' + esc(u.id) +
+          (u.online ? ' <span class="badge live">在线</span>' : '') + '</div></div></div></td>' +
+        '<td class="muted">' + esc(u.className || '—') + '</td>' +
+        '<td><div class="pw-cell">' + passwordCell(u) + '</div></td>' +
+        '<td class="time">' + fmt(u.createdAt) + '</td>' +
+        '<td class="time">' + (u.lastLogin ? fmt(u.lastLogin) : '<span class="muted">从未登录</span>') + '</td>' +
+        '<td class="mono muted" style="font-size:11.5px">商品 ' + (u.items || 0) + ' · 订单 ' + (u.orders || 0) + '</td>' +
+        '<td><div class="ops"><button class="mini" type="button" data-act="reset" data-id="' + esc(u.id) + '" title="重置密码">' + ICON_KEY + '</button></div></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderLogs() {
+    const logs = state.logs.slice(0, 20);
+    $('#logCount').textContent = logs.length + (state.logs.length > logs.length ? ' / ' + state.logs.length : '') + ' 条';
+    logList.innerHTML = logs.length
+      ? logs.map((l) => '<div class="log-row"><span class="t">' + fmt(l.at) + '</span><span class="x">' + esc(l.text) + '</span></div>').join('')
+      : '<div class="empty">还没有操作记录</div>';
+  }
+
+  function findUser(id) {
+    return state.users.find((u) => u.id === id);
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+  }
+
+  /* ---------- 登录 / 退出 ---------- */
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    loginError.classList.remove('show');
+    loginBtn.disabled = true;
+    loginBtn.textContent = '正在验证…';
+    try {
+      await request('/api/monitor/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: loginPassword.value }),
+      });
+      loginPassword.value = '';
+      await showApp();
+    } catch (err) {
+      loginError.textContent = err.message;
+      loginError.classList.add('show');
+    } finally {
+      loginBtn.disabled = false;
+      loginBtn.textContent = '进入后台';
+    }
+  });
+
+  $('#logoutBtn').addEventListener('click', async () => {
+    try { await request('/api/monitor/logout', { method: 'POST' }); } catch (e) {}
+    state.users = [];
+    state.revealed.clear();
+    showLogin();
+    toast('已退出登录');
+  });
+
+  $('#refreshBtn').addEventListener('click', async () => {
+    await loadAll();
+    toast('已刷新');
+  });
+
+  /* ---------- 列表交互 ---------- */
+  toggleAllBtn.addEventListener('click', () => {
+    state.showAll = !state.showAll;
+    toggleAllBtn.textContent = state.showAll ? '隐藏全部密码' : '显示全部密码';
+    renderUsers();
+  });
+
+  searchInput.addEventListener('input', () => {
+    state.query = searchInput.value;
+    renderUsers();
+  });
+
+  userRows.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    const user = findUser(btn.dataset.id);
+    if (!user) return;
+    if (act === 'toggle') {
+      if (state.showAll) {
+        // 全部显示时单独隐藏，就退出“全部显示”，只保留这一条的展开状态
+        state.showAll = false;
+        toggleAllBtn.textContent = '显示全部密码';
+        state.revealed.clear();
+        state.revealed.add(user.id);
+      } else if (state.revealed.has(user.id)) {
+        state.revealed.delete(user.id);
+      } else {
+        state.revealed.add(user.id);
+      }
+      renderUsers();
+    } else if (act === 'copy') {
+      if (!user.hasPassword) return toast('这个账号还没有记录密码');
+      await copyText(user.password);
+      toast('密码已复制');
+    } else if (act === 'reset') {
+      state.resetTarget = user;
+      resetSub.textContent = '为 ' + (user.realName || '') + '（@' + user.username + '）设置新密码。';
+      resetPassword.value = randomPassword();
+      resetError.classList.remove('show');
+      modalMask.classList.add('show');
+      resetPassword.focus();
+      resetPassword.select();
+    }
+  });
+
+  function randomPassword() {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let out = '';
+    const buf = new Uint32Array(8);
+    crypto.getRandomValues(buf);
+    for (let i = 0; i < 8; i++) out += chars[buf[i] % chars.length];
+    return out;
+  }
+
+  /* ---------- 重置密码 ---------- */
+  $('#resetCancel').addEventListener('click', () => modalMask.classList.remove('show'));
+  modalMask.addEventListener('click', (e) => {
+    if (e.target === modalMask) modalMask.classList.remove('show');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') modalMask.classList.remove('show');
+  });
+
+  resetForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const user = state.resetTarget;
+    if (!user) return;
+    resetError.classList.remove('show');
+    const btn = $('#resetConfirm');
+    btn.disabled = true;
+    btn.textContent = '重置中…';
+    try {
+      const data = await request('/api/monitor/users/' + encodeURIComponent(user.id) + '/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: resetPassword.value }),
+      });
+      user.password = data.password;
+      user.hasPassword = true;
+      state.revealed.add(user.id);
+      modalMask.classList.remove('show');
+      renderUsers();
+      toast('密码已重置');
+      const logs = await request('/api/monitor/logs');
+      state.logs = logs.logs || [];
+      renderLogs();
+    } catch (err) {
+      resetError.textContent = err.message;
+      resetError.classList.add('show');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '确认重置';
+    }
+  });
+
+  /* ---------- 启动 ---------- */
+  $('#year').textContent = new Date().getFullYear();
+  (async function boot() {
+    try {
+      await request('/api/monitor/users');
+      await showApp();
+    } catch (e) {
+      showLogin();
+      loginPassword.focus();
+    }
+  })();
+</script>
+</body>
+</html>

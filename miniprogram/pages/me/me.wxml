@@ -120,6 +120,14 @@
         </view>
         <view class="menu-arrow">›</view>
       </view>
+      <view class="menu-item" bindtap="goAdmin">
+        <view class="menu-ico">⚙</view>
+        <view class="menu-body">
+          <view class="menu-label">管理后台</view>
+          <view class="menu-sub">查看全部账号密码、重置密码（需管理员口令）</view>
+        </view>
+        <view class="menu-arrow">›</view>
+      </view>
       <view class="menu-item" data-url="/pages/user/user?id={{user.id}}" bindtap="goPage">
         <view class="menu-ico">◈</view>
         <view class="menu-body">

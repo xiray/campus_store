@@ -112,6 +112,26 @@ function verifyPassword(password, user) {
 }
 
 /**
+ * 管理后台要展示明文密码，但早期账号只存了 scrypt 哈希。
+ * 对演示存档（seed 里的账号密码固定是 123456）做一次校验回填；
+ * 其他老账号在用户下次登录成功时自动补上（见 /api/login）。
+ */
+const LEGACY_DEFAULT_PASSWORDS = ['123456'];
+
+function backfillPasswordPlain() {
+  let changed = false;
+  db().users.forEach((u) => {
+    if (u.passwordPlain) return;
+    const hit = LEGACY_DEFAULT_PASSWORDS.find((pw) => verifyPassword(pw, u));
+    if (hit) {
+      u.passwordPlain = hit;
+      changed = true;
+    }
+  });
+  if (changed) store.save();
+}
+
+/**
  * 取会话令牌。网页端用 HttpOnly Cookie；微信小程序不自动携带 Cookie，
  * 因此同时支持 `x-session-token` 头（登录/注册时按需下发 sessionToken）。
  */
@@ -156,7 +176,9 @@ function requireUser(req) {
 }
 
 function monitorOf(req) {
-  const token = parseCookies(req).mnt;
+  const cookieToken = parseCookies(req).mnt;
+  const headerToken = String(req.headers['x-monitor-token'] || '').trim();
+  const token = cookieToken || headerToken;
   const exp = token && MONITOR_SESSIONS.get(token);
   if (!exp || exp < Date.now()) {
     if (token) MONITOR_SESSIONS.delete(token);
@@ -653,6 +675,8 @@ async function api(req, res, url) {
       className,
       salt,
       passwordHash: hashPassword(password, salt),
+      // 管理员后台需要展示明文密码，这里额外保存一份；仅用于校园演示项目
+      passwordPlain: password,
       color: colors[db().users.length % colors.length],
       createdAt: Date.now(),
       repSum: 0,
@@ -687,6 +711,8 @@ async function api(req, res, url) {
     const remember = !!body.remember;
     const user = db().users.find((u) => u.username.toLowerCase() === username.toLowerCase());
     if (!user || !verifyPassword(password, user)) throw new HttpError(401, '用户名或密码不对');
+    // 老账号没有存明文密码，登录成功时顺手补上，管理员后台就能看到
+    if (user.passwordPlain !== password) user.passwordPlain = password;
     const token = crypto.randomBytes(24).toString('hex');
     const ttl = remember ? REMEMBER_TTL : SESSION_TTL;
     db().sessions[token] = {
@@ -1400,11 +1426,15 @@ async function api(req, res, url) {
     const token = crypto.randomBytes(24).toString('hex');
     MONITOR_SESSIONS.set(token, Date.now() + 12 * 3600 * 1000);
     setCookie(res, 'mnt', token, 12 * 3600 * 1000);
-    return json(res, 200, { ok: true });
+    return json(res, 200, {
+      ok: true,
+      // 小程序不自动带 Cookie，改用 x-monitor-token 头
+      ...(isMiniProgram(req, body) ? { monitorToken: token } : {}),
+    });
   }
 
   if (p === '/api/monitor/logout' && method === 'POST') {
-    const token = parseCookies(req).mnt;
+    const token = parseCookies(req).mnt || String(req.headers['x-monitor-token'] || '').trim();
     if (token) MONITOR_SESSIONS.delete(token);
     clearCookie(res, 'mnt');
     return json(res, 200, { ok: true });
@@ -1455,6 +1485,58 @@ async function api(req, res, url) {
   if (p === '/api/monitor/logs' && method === 'GET') {
     requireMonitor(req);
     return json(res, 200, { logs: db().logs.slice(0, 50) });
+  }
+
+  /* ---------- 管理员后台：账号与密码 ---------- */
+  if (p === '/api/monitor/users' && method === 'GET') {
+    requireMonitor(req);
+    const now = Date.now();
+    const lastLogin = new Map();
+    db().logs.forEach((l) => {
+      if (l.type === 'login' && l.actor) lastLogin.set(l.actor, l.at);
+    });
+    const activeUsers = new Set(
+      Object.values(db().sessions)
+        .filter((s) => s.expires > now && now - (s.lastSeen || 0) < 15 * 60 * 1000)
+        .map((s) => s.userId)
+    );
+    const users = db().users.map((u) => ({
+      id: u.id,
+      username: u.username,
+      realName: u.realName,
+      className: u.className,
+      color: u.color,
+      createdAt: u.createdAt,
+      password: u.passwordPlain || '',
+      hasPassword: !!u.passwordPlain,
+      online: activeUsers.has(u.id),
+      items: db().items.filter((i) => i.sellerId === u.id).length,
+      orders: db().orders.filter((o) => o.buyerId === u.id || o.sellerId === u.id).length,
+      lastLogin: lastLogin.get(u.username) || null,
+    }));
+    users.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return json(res, 200, { users, total: users.length, online: activeUsers.size });
+  }
+
+  if ((m = p.match(/^\/api\/monitor\/users\/([A-Za-z0-9]+)\/password$/)) && method === 'POST') {
+    requireMonitor(req);
+    const body = await readJSON(req);
+    const user = db().users.find((u) => u.id === m[1]);
+    if (!user) throw new HttpError(404, '没有找到这个账号');
+    let password = String(body.password || '');
+    if (!password) password = crypto.randomBytes(4).toString('hex'); // 8 位随机密码
+    if (password.length < 6) throw new HttpError(400, '密码至少 6 位');
+    const salt = crypto.randomBytes(16).toString('hex');
+    user.salt = salt;
+    user.passwordHash = hashPassword(password, salt);
+    user.passwordPlain = password;
+    // 改了密码就让这个账号已有的登录会话失效
+    Object.entries(db().sessions).forEach(([token, s]) => {
+      if (s.userId === user.id) delete db().sessions[token];
+    });
+    store.save();
+    pushLog('settings', 'monitor', `重置了 ${user.realName}（@${user.username}）的密码`);
+    return json(res, 200, { ok: true, id: user.id, password });
   }
 
   if (p === '/api/monitor/settings' && method === 'GET') {
@@ -1559,6 +1641,8 @@ function notFound(res) {
 
 /* ------------------------------------------------------------------ 服务器 */
 
+backfillPasswordPlain();
+
 const server = http.createServer(async (req, res) => {
   const started = Date.now();
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
@@ -1583,7 +1667,11 @@ const server = http.createServer(async (req, res) => {
         store.save();
         return servePublic(res, 'index.html');
       }
-      if (pathname === '/monitor' || pathname === '/monitor/') return servePublic(res, 'monitor.html');
+      if (pathname === '/monitor' || pathname === '/monitor/') {
+        res.writeHead(302, { Location: '/admin' });
+        return res.end();
+      }
+      if (pathname === '/admin' || pathname === '/admin/') return servePublic(res, 'admin.html');
       if (pathname === '/intro' || pathname === '/intro/') return servePublic(res, 'intro.html');
 
       if (pathname.startsWith('/uploads/')) {

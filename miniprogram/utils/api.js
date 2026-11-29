@@ -2,6 +2,7 @@
 const config = require('./config');
 
 const TOKEN_KEY = 'mp_token';
+const ADMIN_TOKEN_KEY = 'mp_admin_token';
 
 function getToken() {
   return wx.getStorageSync(TOKEN_KEY) || '';
@@ -15,6 +16,19 @@ function clearToken() {
   wx.removeStorageSync(TOKEN_KEY);
 }
 
+function getAdminToken() {
+  return wx.getStorageSync(ADMIN_TOKEN_KEY) || '';
+}
+
+function setAdminToken(token) {
+  if (token) wx.setStorageSync(ADMIN_TOKEN_KEY, token);
+  else wx.removeStorageSync(ADMIN_TOKEN_KEY);
+}
+
+function clearAdminToken() {
+  wx.removeStorageSync(ADMIN_TOKEN_KEY);
+}
+
 function request(path, options) {
   const opts = options || {};
   const method = opts.method || 'GET';
@@ -26,8 +40,13 @@ function request(path, options) {
     },
     opts.header || {}
   );
-  const token = getToken();
-  if (token) header['x-session-token'] = token;
+  if (opts.admin) {
+    const adminToken = getAdminToken();
+    if (adminToken) header['x-monitor-token'] = adminToken;
+  } else {
+    const token = getToken();
+    if (token) header['x-session-token'] = token;
+  }
 
   return new Promise((resolve, reject) => {
     wx.request({
@@ -39,7 +58,10 @@ function request(path, options) {
       success(res) {
         const data = res.data && typeof res.data === 'object' ? res.data : {};
         if (res.statusCode >= 200 && res.statusCode < 300) return resolve(data);
-        if (res.statusCode === 401) clearToken();
+        if (res.statusCode === 401) {
+          if (opts.admin) clearAdminToken();
+          else clearToken();
+        }
         const err = new Error(data.error || '请求失败（' + res.statusCode + '）');
         err.status = res.statusCode;
         err.data = data;
@@ -136,6 +158,7 @@ async function imageToDataUrl(filePath) {
 
 module.exports = {
   TOKEN_KEY,
+  ADMIN_TOKEN_KEY,
   request,
   get,
   post,
@@ -144,6 +167,9 @@ module.exports = {
   getToken,
   setToken,
   clearToken,
+  getAdminToken,
+  setAdminToken,
+  clearAdminToken,
   uploadImage,
   imageToDataUrl,
 };

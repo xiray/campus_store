@@ -20,7 +20,7 @@ Component({
   },
   lifetimes: {
     attached() {
-      const info = wx.getSystemInfoSync();
+      const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
       const unit = info.windowWidth / 750;
       const knobPx = 84 * unit;
       // 兜底宽度：真机上 selectorQuery 偶尔拿不到宽度时，保证仍然能拖动

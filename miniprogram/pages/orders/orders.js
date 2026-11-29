@@ -1,6 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const config = require('../../utils/config');
+const image = require('../../utils/image');
 const themeUtil = require('../../utils/theme');
 
 const RATE_WORDS = { 1: '不太满意', 2: '有待改进', 3: '还行', 4: '挺不错', 5: '很棒的交易' };
@@ -62,8 +63,9 @@ Page({
     if (!this.data.loading) this.setData({ loading: true });
     try {
       const d = await api.get('/api/mine/orders');
+      const orders = await image.localizeItems((d.orders || []).map(decorateOrder), ['cover']);
       this.setData({
-        orders: (d.orders || []).map(decorateOrder),
+        orders,
         loading: false,
         error: '',
       });

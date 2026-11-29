@@ -1,6 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const config = require('../../utils/config');
+const image = require('../../utils/image');
 const themeUtil = require('../../utils/theme');
 
 function decorateApp(a) {
@@ -60,7 +61,7 @@ Page({
     if (!this.data.loading) this.setData({ loading: true });
     try {
       const d = await api.get('/api/mine/applications');
-      const all = (d.applications || []).map(decorateApp);
+      const all = await image.localizeItems((d.applications || []).map(decorateApp), ['cover']);
       const visible = all.filter((a) => {
         if (a.status === 'withdrawn') return false;
         if (a.status === 'pending') return true;

@@ -184,6 +184,21 @@
   }
   button:hover { filter: brightness(1.06); }
   button:active { transform: scale(.97); }
+  a.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 20px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  a.btn:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
   .hint {
     flex: 1;
     min-width: 220px;
@@ -227,6 +242,7 @@
 
   <div class="actions">
     <button type="button" id="recheck">重新检测</button>
+    <a class="btn" href="/admin">管理后台</a>
     <span class="hint">完整界面在小程序里；服务没启动时小程序会提示连不上服务器。</span>
   </div>
 

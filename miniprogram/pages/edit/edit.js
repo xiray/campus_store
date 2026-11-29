@@ -1,6 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const config = require('../../utils/config');
+const image = require('../../utils/image');
 const themeUtil = require('../../utils/theme');
 
 const DEFAULT_CATEGORIES = ['数码', '书籍', '服装', '文具', '生活', '运动', '乐器', '其他'];
@@ -62,14 +63,17 @@ Page({
       if (!item.mine) throw new Error('这不是你发布的闲置');
       if (item.status === 'removed') throw new Error('已下架的闲置不能编辑，请重新发布');
       const soldCount = Math.max(0, (Number(item.qty) || 0) - (Number(item.stock) || 0));
+      const images = await Promise.all(
+        (item.images || []).map(async (src) => ({
+          url: src,
+          path: await image.localize(config.resolveImage(src)),
+          loading: false,
+        }))
+      );
       this.setData({
         loading: false,
         error: '',
-        images: (item.images || []).map((src) => ({
-          url: src,
-          path: config.resolveImage(src),
-          loading: false,
-        })),
+        images,
         title: item.title,
         description: item.description,
         condition: item.condition,

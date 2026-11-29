@@ -100,6 +100,10 @@ Page({
     wx.navigateTo({ url });
   },
 
+  goAdmin() {
+    wx.navigateTo({ url: '/pages/admin/admin' });
+  },
+
   onThemeTouch(e) {
     const t = e.touches && e.touches[0];
     if (t) this._themePoint = { x: t.clientX, y: t.clientY };
@@ -109,7 +113,7 @@ Page({
     if (this._themeAnimating) return;
     const theme = e.detail.value ? 'dark' : 'light';
     if (theme === this.data.theme) return;
-    const info = wx.getSystemInfoSync();
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     const pt = this._themePoint || { x: info.windowWidth - 56, y: info.windowHeight - 150 };
     const radius = Math.max(pt.x, info.windowWidth - pt.x, pt.y, info.windowHeight - pt.y);
     const size = Math.ceil(radius * 2.2);

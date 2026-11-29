@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const image = require('../../utils/image');
 
 Component({
   options: { styleIsolation: 'apply-shared' },
@@ -8,13 +9,15 @@ Component({
   data: {
     fav: false,
     coverFailed: false,
+    localCover: '',
     pressing: false,
     glow: { show: false, x: 0, y: 0 },
   },
   observers: {
     item(item) {
       if (!item) return;
-      this.setData({ fav: !!item.favOn, coverFailed: false });
+      this._localizing = false;
+      this.setData({ fav: !!item.favOn, coverFailed: false, localCover: '' });
     },
   },
   methods: {
@@ -42,7 +45,20 @@ Component({
       }
     },
     onImgError() {
-      this.setData({ coverFailed: true });
+      const item = this.data.item || {};
+      // 真机上新版基础库不加载 http:// 图片，先试着下载成本地临时文件再显示
+      if (this._localizing || !image.isHttp(item.cover)) {
+        this.setData({ coverFailed: true });
+        return;
+      }
+      this._localizing = true;
+      image
+        .localize(item.cover)
+        .then((path) => {
+          if (path && path !== item.cover) this.setData({ localCover: path, coverFailed: false });
+          else this.setData({ coverFailed: true });
+        })
+        .catch(() => this.setData({ coverFailed: true }));
     },
     onTouchStart(e) {
       if (!e.touches || !e.touches.length) return;

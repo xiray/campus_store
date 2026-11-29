@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const image = require('../../utils/image');
 const themeUtil = require('../../utils/theme');
 
 Page({
@@ -47,15 +48,18 @@ Page({
     try {
       const d = await api.get('/api/items/' + this.data.id);
       const item = fmt.decorateItem(d.item);
+      const images = await image.localizeList(item.images || []);
+      const cover = images[0] || (await image.localize(item.cover));
+      const more = await image.localizeItems((d.more || []).map(fmt.decorateItem), ['cover']);
       const card = d.sellerCard || {};
       this.setData({
-        item,
+        item: Object.assign({}, item, { images, cover }),
         sellerCard: Object.assign({}, card, {
           initial: fmt.initial(card),
           starsText: fmt.stars(card.reputation),
           repText: fmt.repText(card),
         }),
-        more: (d.more || []).map(fmt.decorateItem),
+        more,
         loading: false,
         error: '',
         activeImage: 0,
@@ -199,7 +203,7 @@ Page({
   playFly() {
     const item = this.data.item;
     if (!item || !item.cover) return;
-    const info = wx.getSystemInfoSync();
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
     const unit = info.windowWidth / 750;
     const size = Math.round(130 * unit);
     wx.createSelectorQuery()

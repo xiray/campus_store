@@ -32,7 +32,7 @@ const users = [
   { id: 'u5', username: 'hejs', realName: '何嘉树', className: '高二(1)班', color: '#b08b2e', repSum: 0, repCount: 0 },
 ].map((u) => {
   const salt = crypto.randomBytes(16).toString('hex');
-  return { ...u, salt, passwordHash: hash('123456', salt), createdAt: now - 30 * DAY + Math.random() * 5 * DAY };
+  return { ...u, salt, passwordHash: hash('123456', salt), passwordPlain: '123456', createdAt: now - 30 * DAY + Math.random() * 5 * DAY };
 });
 
 /* ---------------------------------------------------- 商品插图（SVG） */

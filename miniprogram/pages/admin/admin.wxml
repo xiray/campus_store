@@ -1,0 +1,172 @@
+<view class="page admin-page {{isDark ? 'dark' : ''}}">
+  <view class="wrap">
+    <block wx:if="{{!ready}}">
+      <view class="stack">
+        <view class="skel" style="height: 120rpx"></view>
+        <view class="skel" style="height: 160rpx"></view>
+        <view class="skel" style="height: 160rpx"></view>
+      </view>
+    </block>
+
+    <!-- 管理员登录 -->
+    <block wx:elif="{{!authed}}">
+      <view class="login-hero">
+        <view class="mark">拾</view>
+        <view class="eyebrow">CAMPUS LOOP · ADMIN</view>
+        <view class="login-title">管理后台</view>
+        <view class="login-sub">查看全部账号与密码、重置密码。口令与监控接口共用。</view>
+      </view>
+
+      <view class="card login-card">
+        <view class="field">
+          <view class="label">管理员口令</view>
+          <input
+            class="input"
+            password
+            type="text"
+            value="{{passwordInput}}"
+            placeholder="请输入管理员口令"
+            placeholder-class="input-placeholder"
+            confirm-type="done"
+            bindinput="onPasswordInput"
+            bindconfirm="login"
+          />
+        </view>
+        <view class="btn btn-primary btn-block login-btn {{loggingIn ? 'disabled' : ''}}" hover-class="hover" bindtap="login">
+          {{loggingIn ? '正在验证…' : '进入后台'}}
+        </view>
+        <view class="hint-text login-hint">默认口令 sasu123456，可用服务端环境变量 MONITOR_PASSWORD 修改。</view>
+      </view>
+
+      <view class="warn">
+        <text class="warn-ico">!</text>
+        <text>明文密码只用于校园演示和找回账号，登录口令不要发给同学。</text>
+      </view>
+    </block>
+
+    <!-- 后台内容 -->
+    <block wx:else>
+      <view class="admin-head">
+        <view class="grow">
+          <view class="eyebrow">账号与密码</view>
+          <view class="admin-title">全部注册账号</view>
+          <view class="admin-sub">共 {{allCount}} 个账号 · 密码来自注册、登录或管理员重置</view>
+        </view>
+        <view class="head-actions">
+          <view class="btn btn-sm btn-ghost" hover-class="hover" bindtap="loadAll">刷新</view>
+          <view class="btn btn-sm btn-danger" hover-class="hover" bindtap="logout">退出</view>
+        </view>
+      </view>
+
+      <view class="stats">
+        <view class="stat">
+          <text class="stat-k">注册账号</text>
+          <text class="stat-v">{{stats.users}}</text>
+        </view>
+        <view class="stat">
+          <text class="stat-k">在售商品</text>
+          <text class="stat-v">{{stats.items}}</text>
+        </view>
+        <view class="stat">
+          <text class="stat-k">待处理申请</text>
+          <text class="stat-v">{{stats.pending}}</text>
+        </view>
+        <view class="stat">
+          <text class="stat-k">订单</text>
+          <text class="stat-v">{{stats.orders}}</text>
+        </view>
+        <view class="stat accent">
+          <text class="stat-k">当前在线</text>
+          <text class="stat-v">{{stats.online}}<text class="stat-unit">人</text></text>
+        </view>
+      </view>
+
+      <view class="warn">
+        <text class="warn-ico">!</text>
+        <text>本页明文展示账号密码，仅供校园演示和找回使用。正式环境不应这样存储密码，也不要把这一页给同学看。</text>
+      </view>
+
+      <view class="toolbar">
+        <input
+          class="input search"
+          type="text"
+          value="{{keyword}}"
+          placeholder="搜索用户名 / 姓名 / 班级"
+          placeholder-class="input-placeholder"
+          bindinput="onKeyword"
+        />
+        <view class="btn btn-sm toggle-all {{showAll ? 'active' : ''}}" hover-class="hover" bindtap="toggleAll">
+          {{showAll ? '隐藏全部' : '显示全部'}}
+        </view>
+      </view>
+
+      <view wx:if="{{loading}}" class="stack">
+        <view class="skel" style="height: 180rpx"></view>
+        <view class="skel" style="height: 180rpx"></view>
+        <view class="skel" style="height: 180rpx"></view>
+      </view>
+
+      <view wx:elif="{{error}}" class="card error-card">
+        <view class="error-title">加载失败</view>
+        <view class="error-text">{{error}}</view>
+        <view class="btn btn-sm" hover-class="hover" bindtap="retry">重试</view>
+      </view>
+
+      <view wx:elif="{{!users.length}}" class="card empty-card">
+        <view class="empty-ico">○</view>
+        <view class="empty-title">没有匹配的账号</view>
+        <view class="empty-text">换个关键词试试，或下拉刷新。</view>
+      </view>
+
+      <view wx:else class="user-list">
+        <view wx:for="{{users}}" wx:key="id" class="card user-card">
+          <view class="u-head">
+            <view class="avatar u-avatar" style="background:{{item.color || '#188a5a'}}">{{item.initial}}</view>
+            <view class="grow">
+              <view class="u-name">
+                {{item.realName || '未填写'}}
+                <text wx:if="{{item.online}}" class="badge u-online">在线</text>
+              </view>
+              <view class="u-handle mono">@{{item.username}} · {{item.id}}</view>
+            </view>
+            <text class="u-class">{{item.className || '—'}}</text>
+          </view>
+
+          <view class="u-pw">
+            <text class="u-pw-key">密码</text>
+            <text class="u-pw-val {{item.hasPassword ? '' : 'none'}} {{item.show || !item.hasPassword ? '' : 'masked'}}">{{item.pwText}}</text>
+            <view class="u-pw-actions">
+              <view
+                wx:if="{{item.hasPassword}}"
+                class="mini"
+                hover-class="mini-hover"
+                data-id="{{item.id}}"
+                bindtap="togglePw"
+              >{{item.show ? '隐藏' : '显示'}}</view>
+              <view
+                wx:if="{{item.hasPassword}}"
+                class="mini"
+                hover-class="mini-hover"
+                data-id="{{item.id}}"
+                bindtap="copyPw"
+              >复制</view>
+              <view class="mini danger" hover-class="mini-hover" data-id="{{item.id}}" bindtap="resetPw">重置</view>
+            </view>
+          </view>
+
+          <view class="u-meta">
+            <text>注册 {{item.createdText}}</text>
+            <text>登录 {{item.lastLoginText}}</text>
+            <text>商品 {{item.items || 0}} · 订单 {{item.orders || 0}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="admin-foot">
+        <text class="mono">CAMPUS LOOP · ADMIN</text>
+        <text>·</text>
+        <text>共 {{allCount}} 个账号</text>
+      </view>
+    </block>
+  </view>
+</view>

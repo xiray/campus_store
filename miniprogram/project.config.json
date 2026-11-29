@@ -20,9 +20,10 @@
   },
   "compileType": "miniprogram",
   "libVersion": "2.33.0",
-  "appid": "touristappid",
+  "appid": "wxf258279305bd5ac3",
   "projectname": "campus-store-miniprogram",
   "condition": {},
   "miniprogramRoot": "./",
-  "srcMiniprogramRoot": "./"
+  "srcMiniprogramRoot": "./",
+  "isGameTourist": false
 }

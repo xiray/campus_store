@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const image = require('../../utils/image');
 const themeUtil = require('../../utils/theme');
 
 Page({
@@ -36,7 +37,7 @@ Page({
     if (!this.data.loading) this.setData({ loading: true });
     try {
       const d = await api.get('/api/favorites');
-      const items = (d.items || []).map(fmt.decorateItem);
+      const items = await image.localizeItems((d.items || []).map(fmt.decorateItem), ['cover']);
       const app = getApp();
       app.globalData.favCount = d.count || items.length;
       this.setData({ items, loading: false, error: '' });

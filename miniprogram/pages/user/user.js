@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const image = require('../../utils/image');
 const themeUtil = require('../../utils/theme');
 
 Page({
@@ -44,7 +45,7 @@ Page({
         }),
         mine: !!d.mine,
         stats: d.stats || { listed: 0, sold: 0, bought: 0, reviews: 0 },
-        items: (d.items || []).map(fmt.decorateItem),
+        items: await image.localizeItems((d.items || []).map(fmt.decorateItem), ['cover']),
         reviews: (d.reviews || []).map((r) =>
           Object.assign({}, r, {
             starsText: '★'.repeat(r.score || 0) + '☆'.repeat(5 - (r.score || 0)),
