@@ -40,6 +40,7 @@ AI 提示词里也会要求遇到这类内容直接返回 `blocked`，不会生�
 ├─ lib/store.js        # JSON 数据层（内存 + 防抖落盘）
 ├─ seed.js             # 重新生成演示数据与商品插画
 ├─ check-mp.js         # 小程序静态自检脚本
+├─ scripts/lan-ip.js    # 自动把本机局域网 IP 写进小程序默认服务端地址
 ├─ data/db.json        # 运行时数据（不进版本库）
 ├─ data/uploads/       # 上传图片（不进版本库）
 ├─ public/index.html    # 极简状态页（打开根路径可看到 API 健康状态）
@@ -62,6 +63,16 @@ npm start          # 或 node server.js
 - `PORT`（默认 3000）
 - `HOST`（默认 0.0.0.0）
 - `MONITOR_PASSWORD`（监控接口口令，默认 `sasu123456`）
+
+另外，项目根目录提供了一个小脚本：
+
+```bash
+npm run lan-ip                  # 自动识别本机局域网 IP，写入小程序默认服务端地址
+npm run lan-ip -- 192.168.1.5   # 手动指定 IP
+npm run lan-ip -- --port 3443   # 指定端口（默认 3000）
+```
+
+它只会改 `miniprogram/utils/config.js` 里的 `DEFAULT_BASE_URL`，然后在开发者工具重新编译即可。
 
 小程序的所有数据都从这个服务读取，**服务没启动时小程序会提示连不上服务器**。
 
@@ -87,7 +98,7 @@ npm start          # 或 node server.js
 
 1. 微信开发者工具导入 `D:\campus_store\miniprogram`，AppID 用测试号即可。
 2. 「详情 → 本地设置」勾选「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」。
-3. 默认服务端地址是这台电脑的局域网 IP `http://192.168.50.227:3000`，手机和电脑连同一个 Wi-Fi 可直接用；电脑换了网络或 IP 变了，在「我的 → 服务端地址」里改，或改 `miniprogram/utils/config.js` 的 `DEFAULT_BASE_URL`。
+3. 默认服务端地址是这台电脑的局域网 IP `http://192.168.50.227:3000`，手机和电脑连同一个 Wi-Fi 可直接用。电脑换了网络或 IP 变了，在项目根目录运行 `npm run lan-ip` 会自动把当前 IP 写回配置，然后在开发者工具重新编译；也可以在小程序「我的 → 服务端地址」里手动改。
 4. 演示账号密码均为 `123456`：
 
 | 用户名 | 场景 |

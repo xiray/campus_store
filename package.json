@@ -8,6 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node seed.js",
+    "lan-ip": "node scripts/lan-ip.js",
     "check:mp": "node check-mp.js"
   },
   "engines": {
