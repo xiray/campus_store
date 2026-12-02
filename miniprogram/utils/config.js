@@ -4,7 +4,7 @@
  * 「我的 → 服务端地址」里临时改）。
  */
 const KEY = 'mp_base_url';
-const DEFAULT_BASE_URL = 'http://192.168.50.227:3000';
+const DEFAULT_BASE_URL = 'http://10.20.193.35:3000';
 // 老版本默认保存在本机存储里的回环地址，读到就清掉，改用新的局域网默认值
 const LEGACY_DEFAULT = 'http://127.0.0.1:3000';
 
