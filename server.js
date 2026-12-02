@@ -1,673 +1,52 @@
 'use strict';
 /**
  * 拾集 · 校园二手交易平台
- * 零依赖 Node HTTP 服务：主站 API + 静态资源 + 监控站接口
+ * 零依赖 Node HTTP 服务：API 路由 + 静态资源 + 管理后台接口。
+ * 业务工具按层拆在 lib/：store（数据）/ http（传输）/ auth（会话）/
+ * media（上传与静态文件）/ views（序列化）/ ai（内容安全与 AI）/ feed（列表查询）。
  */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const store = require('./lib/store');
+const {
+  HttpError, json, fail, parseCookies, setCookie, clearCookie,
+  readJSON, readBody, parseMultipart, str, int,
+} = require('./lib/http');
+const {
+  SESSION_TTL, REMEMBER_TTL, MONITOR_PASSWORD, MONITOR_SESSIONS,
+  hashPassword, verifyPassword, backfillPasswordPlain,
+  sessionTokenOf, isMiniProgram, createSession, sessionOf, requireUser,
+  monitorOf, requireMonitor,
+} = require('./lib/auth');
+const {
+  IMAGE_RE, saveDataURL,
+  saveAudioBuffer, storeAudio, normalizeAudioFiles, sweepOrphans,
+  sendFile,
+} = require('./lib/media');
+const {
+  repOf, publicUser, pendingCountOf, inquiriesOf,
+  itemView, appView, orderView, messageView, notify, pushLog,
+} = require('./lib/views');
+const { assertListingAllowed, aiDescribe } = require('./lib/ai');
+const { feedQuery } = require('./lib/feed');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
-const MONITOR_PASSWORD = process.env.MONITOR_PASSWORD || 'sasu123456';
 const STARTED_AT = Date.now();
 const PUBLIC_DIR = path.join(store.ROOT, 'public');
-const MONITOR_SESSIONS = new Map();
-const SESSION_TTL = 12 * 3600 * 1000;
-const REMEMBER_TTL = 30 * 24 * 3600 * 1000;
 
 const db = () => store.db;
 
-/* ------------------------------------------------------------------ 基础工具 */
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-function json(res, status, obj) {
-  const body = Buffer.from(JSON.stringify(obj));
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': body.length,
-    'Cache-Control': 'no-store',
-  });
-  res.end(body);
-}
-
-function fail(res, err) {
-  const status = err.status || 500;
-  if (status >= 500) console.error('[api]', err);
-  json(res, status, { error: err.message || '服务器开小差了' });
-}
-
-function parseCookies(req) {
-  const out = {};
-  const raw = req.headers.cookie || '';
-  raw.split(';').forEach((part) => {
-    const i = part.indexOf('=');
-    if (i < 0) return;
-    out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
-  });
-  return out;
-}
-
-function setCookie(res, name, value, maxAgeMs) {
-  const bits = [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
-  if (maxAgeMs != null) bits.push(`Max-Age=${Math.floor(maxAgeMs / 1000)}`);
-  const prev = res.getHeader('Set-Cookie');
-  const list = prev ? (Array.isArray(prev) ? prev : [prev]) : [];
-  list.push(bits.join('; '));
-  res.setHeader('Set-Cookie', list);
-}
-
-function clearCookie(res, name) {
-  setCookie(res, name, '', 0);
-}
-
-function readJSON(req, limit = 14 * 1024 * 1024) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on('data', (chunk) => {
-      size += chunk.length;
-      if (size > limit) {
-        reject(new HttpError(413, '内容太大了，请压缩图片后再试'));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (!chunks.length) return resolve({});
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-      } catch (e) {
-        reject(new HttpError(400, '请求数据格式有误'));
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
-const int = (v, min, max) => {
-  const n = Math.floor(Number(v));
-  if (!Number.isFinite(n) || n < min || n > max) return null;
-  return n;
-};
-
-function hashPassword(password, salt) {
-  return crypto.scryptSync(password, salt, 64).toString('hex');
-}
-
-function verifyPassword(password, user) {
-  const expected = Buffer.from(user.passwordHash, 'hex');
-  const actual = Buffer.from(hashPassword(password, user.salt), 'hex');
-  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
-}
-
-/**
- * 管理后台要展示明文密码，但早期账号只存了 scrypt 哈希。
- * 对演示存档（seed 里的账号密码固定是 123456）做一次校验回填；
- * 其他老账号在用户下次登录成功时自动补上（见 /api/login）。
- */
-const LEGACY_DEFAULT_PASSWORDS = ['123456'];
-
-function backfillPasswordPlain() {
-  let changed = false;
-  db().users.forEach((u) => {
-    if (u.passwordPlain) return;
-    const hit = LEGACY_DEFAULT_PASSWORDS.find((pw) => verifyPassword(pw, u));
-    if (hit) {
-      u.passwordPlain = hit;
-      changed = true;
-    }
-  });
-  if (changed) store.save();
-}
-
-/**
- * 取会话令牌。网页端用 HttpOnly Cookie；微信小程序不自动携带 Cookie，
- * 因此同时支持 `x-session-token` 头（登录/注册时按需下发 sessionToken）。
- */
-function sessionTokenOf(req) {
-  const fromCookie = parseCookies(req).sid;
-  if (fromCookie) return fromCookie;
-  const fromHeader = req.headers['x-session-token'];
-  if (fromHeader) return String(fromHeader).trim();
-  const auth = req.headers.authorization || '';
-  const m = /^Bearer\s+(\S+)$/i.exec(auth);
-  return m ? m[1] : '';
-}
-
-function isMiniProgram(req, body) {
-  return (
-    String(req.headers['x-client'] || '').toLowerCase() === 'miniprogram' ||
-    !!(body && body.client === 'miniprogram')
-  );
-}
-
-function sessionOf(req) {
-  const token = sessionTokenOf(req);
-  if (!token) return null;
-  const list = db().sessions;
-  const s = list[token];
-  if (!s) return null;
-  if (s.expires < Date.now()) {
-    delete list[token];
-    store.save();
-    return null;
-  }
-  s.lastSeen = Date.now();
-  const user = db().users.find((u) => u.id === s.userId);
-  if (!user) return null;
-  return { token, session: s, user };
-}
-
-function requireUser(req) {
-  const s = sessionOf(req);
-  if (!s) throw new HttpError(401, '请先登录');
-  return s;
-}
-
-function monitorOf(req) {
-  const cookieToken = parseCookies(req).mnt;
-  const headerToken = String(req.headers['x-monitor-token'] || '').trim();
-  const token = cookieToken || headerToken;
-  const exp = token && MONITOR_SESSIONS.get(token);
-  if (!exp || exp < Date.now()) {
-    if (token) MONITOR_SESSIONS.delete(token);
-    return null;
-  }
-  return token;
-}
-
-function requireMonitor(req) {
-  if (!monitorOf(req)) throw new HttpError(401, '需要管理员权限');
-}
-
-/* ------------------------------------------------------------------ 序列化 */
-
-const repOf = (u) => (u && u.repCount ? Number((u.repSum / u.repCount).toFixed(2)) : 0);
-
-function publicUser(u) {
-  if (!u) return null;
-  return {
-    id: u.id,
-    username: u.username,
-    realName: u.realName,
-    className: u.className,
-    color: u.color,
-    reputation: repOf(u),
-    repCount: u.repCount || 0,
-    joinedAt: u.createdAt,
-  };
-}
-
-function pendingCountOf(itemId) {
-  return db().applications.filter((a) => a.itemId === itemId && a.status === 'pending').length;
-}
-
-/** 某件商品下所有买家的售前咨询摘要（按最后一条消息倒序） */
-function inquiriesOf(itemId) {
-  const map = new Map();
-  db().messages.forEach((m) => {
-    if (m.itemId !== itemId || !m.buyerId || m.orderId) return;
-    const prev = map.get(m.buyerId);
-    if (!prev) {
-      map.set(m.buyerId, { buyerId: m.buyerId, lastText: m.text, lastAt: m.createdAt, count: 1 });
-    } else {
-      prev.count += 1;
-      if (m.createdAt >= prev.lastAt) {
-        prev.lastText = m.text;
-        prev.lastAt = m.createdAt;
-      }
-    }
-  });
-  return Array.from(map.values())
-    .sort((a, b) => b.lastAt - a.lastAt)
-    .map((x) => ({ ...x, buyer: publicUser(db().users.find((u) => u.id === x.buyerId)) }));
-}
-
-function itemView(item, viewer) {
-  if (!item) return null;
-  const seller = db().users.find((u) => u.id === item.sellerId);
-  const favorite = !!viewer && db().favorites.some((f) => f.userId === viewer.id && f.itemId === item.id);
-  let applied = null;
-  if (viewer) {
-    const own = db()
-      .applications.filter((a) => a.itemId === item.id && a.buyerId === viewer.id)
-      .sort((a, b) => b.createdAt - a.createdAt)[0];
-    if (own) applied = { id: own.id, status: own.status, qty: own.qty, ack: own.ackBuyer };
-  }
-  const mine = !!viewer && viewer.id === item.sellerId;
-  return {
-    id: item.id,
-    title: item.title,
-    description: item.description,
-    condition: item.condition,
-    price: item.price,
-    stock: item.stock,
-    qty: item.qty,
-    category: item.category,
-    images: item.images,
-    createdAt: item.createdAt,
-    status: item.status,
-    seller: publicUser(seller),
-    favorite,
-    applied,
-    mine,
-    pendingCount: mine ? pendingCountOf(item.id) : undefined,
-    applyCount: db().applications.filter((a) => a.itemId === item.id).length,
-  };
-}
-
-function appView(a) {
-  const item = db().items.find((i) => i.id === a.itemId);
-  const buyer = db().users.find((u) => u.id === a.buyerId);
-  const seller = db().users.find((u) => u.id === a.sellerId);
-  return {
-    id: a.id,
-    status: a.status,
-    qty: a.qty,
-    note: a.note,
-    createdAt: a.createdAt,
-    decidedAt: a.decidedAt || null,
-    reason: a.reason || '',
-    ack: !!a.ackBuyer,
-    orderId: a.orderId || null,
-    item: item
-      ? { id: item.id, title: item.title, images: item.images, price: item.price, status: item.status, stock: item.stock, category: item.category }
-      : { id: a.itemId, title: '商品已删除', images: [], price: 0, status: 'removed', stock: 0, category: '' },
-    buyer: publicUser(buyer),
-    seller: publicUser(seller),
-  };
-}
-
-function orderView(o, viewer) {
-  const item = db().items.find((i) => i.id === o.itemId);
-  const buyer = db().users.find((u) => u.id === o.buyerId);
-  const seller = db().users.find((u) => u.id === o.sellerId);
-  const other = viewer && viewer.id === o.buyerId ? seller : buyer;
-  const msgs = db().messages.filter((m) => m.orderId === o.id);
-  const role = viewer && viewer.id === o.buyerId ? 'buyer' : 'seller';
-  const myRating = viewer && o.rated ? o.rated[role] : null;
-  const status = o.status || 'active';
-  const statusText =
-    status === 'completed' ? '已完成' : status === 'cancelled' ? '已取消' : '进行中';
-  return {
-    id: o.id,
-    qty: o.qty,
-    unitPrice: o.unitPrice,
-    total: Number((o.unitPrice * o.qty).toFixed(2)),
-    createdAt: o.createdAt,
-    status,
-    statusText,
-    completedAt: o.completedAt || null,
-    completedBy: o.completedBy || null,
-    cancelledAt: o.cancelledAt || null,
-    cancelledBy: o.cancelledBy || null,
-    cancelReason: o.cancelReason || '',
-    canConfirm: status === 'active' && !!viewer,
-    canCancel: status === 'active' && !!viewer,
-    canRate: status === 'completed' && !!viewer && !myRating,
-    rated: !!myRating,
-    myRating: myRating || 0,
-    otherRated: !!(viewer && o.rated && o.rated[role === 'buyer' ? 'seller' : 'buyer']),
-    item: item
-      ? {
-          id: item.id,
-          title: item.title,
-          images: item.images,
-          price: item.price,
-          category: item.category,
-          condition: item.condition,
-          status: item.status,
-          stock: item.stock,
-        }
-      : { id: o.itemId, title: '商品已删除', images: [], price: 0, category: '', condition: 0, status: 'removed', stock: 0 },
-    buyer: publicUser(buyer),
-    seller: publicUser(seller),
-    other: publicUser(other),
-    role,
-    lastMessage: msgs.length ? msgs[msgs.length - 1].text : '',
-    messageCount: msgs.length,
-  };
-}
-
-function messageView(m, viewer) {
-  const from = db().users.find((u) => u.id === m.fromId);
-  return {
-    id: m.id,
-    orderId: m.orderId || null,
-    itemId: m.itemId || null,
-    buyerId: m.buyerId || null,
-    text: m.text || '',
-    audio: m.audio || '',
-    duration: m.duration || 0,
-    at: m.createdAt,
-    from: publicUser(from),
-    mine: !!viewer && m.fromId === viewer.id,
-  };
-}
-
-/* ------------------------------------------------------------------ 通知 / 日志 */
-
-function notify(userId, type, text, extra) {
-  const n = {
-    id: 'n' + store.next('note'),
-    userId,
-    type,
-    text,
-    createdAt: Date.now(),
-    read: false,
-    ...(extra || {}),
-  };
-  db().notifications.unshift(n);
-  if (db().notifications.length > 400) db().notifications.length = 400;
-  store.save();
-  return n;
-}
-
-function pushLog(type, actor, text) {
-  const log = {
-    id: 'l' + store.next('log'),
-    at: Date.now(),
-    type,
-    actor: actor ? actor.username || String(actor) : 'system',
-    text,
-  };
-  db().logs.unshift(log);
-  if (db().logs.length > 50) db().logs.length = 50;
-  store.save();
-}
-
-/* ------------------------------------------------------------------ 图片 / AI */
-
-const IMAGE_RE = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=\s]+)$/;
-
-function saveDataURL(data) {
-  const m = IMAGE_RE.exec(String(data || ''));
-  if (!m) throw new HttpError(400, '只支持 png / jpg / webp 图片');
-  const buf = Buffer.from(m[2], 'base64');
-  if (buf.length > 6 * 1024 * 1024) throw new HttpError(413, '单张图片不能超过 6MB');
-  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
-  const name = `${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
-  fs.writeFileSync(path.join(store.UPLOAD_DIR, name), buf);
-  return '/uploads/' + name;
-}
-
-/* 聊天语音：小程序录音后以 data:audio/...;base64 上传 */
-const AUDIO_RE = /^data:audio\/(mpeg|mp3|mp4|m4a|aac|wav|x-wav|webm|ogg);base64,([A-Za-z0-9+/=\s]+)$/;
-const AUDIO_EXT = {
-  mpeg: 'mp3',
-  mp3: 'mp3',
-  mp4: 'm4a',
-  m4a: 'm4a',
-  aac: 'aac',
-  wav: 'wav',
-  'x-wav': 'wav',
-  webm: 'webm',
-  ogg: 'ogg',
-};
-
-function saveAudioDataURL(data) {
-  const m = AUDIO_RE.exec(String(data || ''));
-  if (!m) throw new HttpError(400, '语音数据无效');
-  const buf = Buffer.from(m[2], 'base64');
-  if (!buf.length) throw new HttpError(400, '语音数据为空');
-  if (buf.length > 8 * 1024 * 1024) throw new HttpError(413, '一条语音不能超过 8MB');
-  const ext = AUDIO_EXT[m[1]] || 'mp3';
-  const name = `voice-${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
-  fs.writeFileSync(path.join(store.UPLOAD_DIR, name), buf);
-  return '/uploads/' + name;
-}
-
-const COND_DESC = {
-  10: '全新未拆',
-  9: '几乎全新',
-  8: '成色很好，使用痕迹很少',
-  7: '成色不错，有轻微使用痕迹',
-  6: '有正常使用痕迹',
-  5: '使用痕迹比较明显',
-};
-
-const COND_SHORT = { 10: '全新', 9: '几乎全新', 8: '九成新', 7: '七成新', 6: '六成新', 5: '五成新' };
-
-const CATEGORY_PRICE = { 数码: 120, 书籍: 25, 服装: 45, 文具: 15, 生活: 30, 运动: 50, 乐器: 180, 其他: 20 };
-
-/* ------------------------------------------------------------------ 内容安全 */
-/* 校园集市只允许合规闲置。命中以下规则时不生成 AI 信息，也不允许发布。 */
-const CONTENT_RULES = [
-  { label: '代写、代考等学术作弊内容', re: /(代写|代考|替考|代上课|代签到|代刷课|代做作业|作业代写|论文代写|考试答案|四六级答案|作弊)/ },
-  { label: '打架、约架或暴力内容', re: /(打架(?!子)|约架|斗殴|群架|打人|砍人|寻衅|伤人|威胁|恐吓|暴力)/ },
-  { label: '管制刀具或危险器械', re: /(管制刀具|甩棍|电击器|电击棒|防狼喷雾|仿真枪|弓弩|匕首|开山刀|弹簧刀)/ },
-  { label: '违禁品或违法交易', re: /(毒品|大麻|冰毒|违禁药|迷药|催情|假证|办证|假身份证|银行卡|手机卡(?!槽)|电话卡)/ },
-  { label: '色情或低俗内容', re: /(色情|裸聊|约炮|卖淫|嫖娼|成人视频)/ },
-];
-
-function blockedHit(text) {
-  const source = String(text || '');
-  if (!source) return '';
-  for (let i = 0; i < CONTENT_RULES.length; i += 1) {
-    if (CONTENT_RULES[i].re.test(source)) return CONTENT_RULES[i].label;
-  }
-  return '';
-}
-
-function blockedResult(label) {
-  const reason = label || '违规内容';
-  return {
-    ok: false,
-    reason: 'blocked',
-    blocked: true,
-    error: `这个内容不能发布：${reason}。请换成合规的校园闲置。`,
-    title: '',
-    price: null,
-    description: '',
-  };
-}
-
-function assertListingAllowed(title, description) {
-  const hit = blockedHit(`${title || ''} ${description || ''}`);
-  if (hit) throw new HttpError(400, `这个内容不能发布：${hit}。请换成合规的校园闲置。`);
-}
-
-/** AI 不可用时的兜底：给出一份简短、只讲商品本身的名称/价格/描述 */
-function fallbackListing(title, category, condition) {
-  const c = Math.max(5, Math.min(10, Number(condition) || 8));
-  const cat = category || '其他';
-  const name = (title && String(title).trim()) || `${COND_SHORT[c]}${cat}闲置`;
-  const base = CATEGORY_PRICE[cat] || 20;
-  const price = Math.max(1, Math.round(base * (0.55 + c * 0.045)));
-  const description = `${name}，成色 ${c}/10，${COND_DESC[c]}。实物如图，细节以照片为准。`;
-  return { title: str(name, 60), price, description: str(description, 300) };
-}
-
-function parseModelJSON(text) {
-  const cleaned = String(text || '')
-    .replace(/```(?:json)?/gi, '')
-    .trim();
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(cleaned.slice(start, end + 1));
-  } catch (e) {
-    return null;
-  }
-}
-
-function trimDescription(text, max) {
-  const value = String(text || '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (value.length <= max) return value;
-  const cut = value.slice(0, max);
-  const end = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('；'), cut.lastIndexOf('.'));
-  return (end >= 30 ? cut.slice(0, end + 1) : cut) + (end >= 30 ? '' : '…');
-}
-
-function listingFromModel(text, fallback) {
-  const obj = parseModelJSON(text);
-  if (!obj) {
-    // 模型没按 JSON 返回时，至少把文本当描述用
-    const description = trimDescription(text, 90);
-    return Object.assign({}, fallback, description ? { description } : {});
-  }
-  const title = str(obj.title, 30) || fallback.title;
-  const priceNum = Number(obj.price);
-  const price =
-    Number.isFinite(priceNum) && priceNum > 0 && priceNum <= 99999
-      ? Number(priceNum.toFixed(2))
-      : fallback.price;
-  const description = trimDescription(obj.description, 90) || fallback.description;
-  return { title, price, description };
-}
-
-async function aiDescribe({ image, title, category, condition }) {
-  const inputHit = blockedHit(title);
-  if (inputHit) return blockedResult(inputHit);
-  const s = db().settings;
-  const fallback = fallbackListing(title, category, condition);
-  if (!s.apiKey) return Object.assign({ ok: false, reason: 'unconfigured' }, fallback);
-
-  const base = String(s.baseUrl || 'https://api.deepseek.com').replace(/\/+$/, '');
-  const prompt = [
-    '你是校园二手平台「拾集」的商品信息助手。看这张商品照片，直接输出一个 JSON 对象，不要输出任何其他文字。',
-    'JSON 格式：{"title":"商品名称","price":价格数字,"description":"商品描述"}',
-    title ? `卖家提供的名称（可参考）：${title}。` : '',
-    category ? `分类：${category}。` : '',
-    condition ? `卖家标注的新旧程度：${condition}/10。` : '',
-    '标题：8~20 个字，写清品类；能看清品牌或型号就带上，看不清就不要猜。不要写“出”“便宜”“同学”这类词。',
-    '价格：参考校园二手行情，用人民币数字，只写数字（整数或一位小数），不要带￥。',
-    '描述：40~60 字，1~2 句话，只描述商品本身：是什么、成色、外观或功能上能看到的细节。',
-    '不要复述“卖家标注 / 新旧程度 x/10”这类后台信息，不要写“图片中 / 照片里”，不要写使用建议或推荐语，不要面交、验货、催单、营销话术，不要 emoji，不要分点，不要编造。',
-    '如果照片里没有可识别的商品，直接按分类和成色写通用描述，不要说明图片看不清、纯色背景或无法识别。',
-    '内容安全：只有明确是上述违规内容时才输出 {"blocked":true,"reason":"学术作弊/暴力/危险器械/违禁品/色情"}；如果只是画面模糊、看不清或无法判断，不要 blocked，按可见部分正常输出。',
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  const body = {
-    model: s.model || 'deepseek-chat',
-    messages: [
-      {
-        role: 'user',
-        content: [
-          { type: 'text', text: prompt },
-          { type: 'image_url', image_url: { url: image } },
-        ],
-      },
-    ],
-    max_tokens: 240,
-    temperature: 0.3,
-  };
-
-  try {
-    const r = await fetch(base + '/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.apiKey },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(25000),
-    });
-    const payload = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((payload && payload.error && payload.error.message) || 'HTTP ' + r.status);
-    const text = ((payload && payload.choices && payload.choices[0] && payload.choices[0].message && payload.choices[0].message.content) || '').trim();
-    if (!text) throw new Error('模型返回了空内容');
-    const parsed = parseModelJSON(text);
-    if (parsed && parsed.blocked) {
-      // 模型拒绝生成时用安全模板兜底，不用 blocked 硬拦：避免把模糊/特写照片误判成违规
-      return Object.assign(
-        { ok: false, reason: 'unclear', error: '图片不容易识别，已用模板生成，请自行修改' },
-        fallback
-      );
-    }
-    const listing = listingFromModel(text, fallback);
-    const unclear =
-      /(无法辨识|无法识别|看不出|图片为|照片为|纯色背景|没有商品|无法判断)/.test(listing.description) ||
-      ['商品', '闲置物品', '物品'].indexOf(listing.title) >= 0;
-    if (unclear) {
-      return Object.assign(
-        { ok: false, reason: 'unclear', error: '图片不容易识别，已用模板生成，请自行修改' },
-        fallback
-      );
-    }
-    const outputHit = blockedHit(`${listing.title} ${listing.description}`);
-    if (outputHit) return blockedResult(outputHit);
-    db().stats.aiCalls = (db().stats.aiCalls || 0) + 1;
-    store.save();
-    pushLog('ai', 'system', `AI 生成商品名称/价格/描述（${s.model || 'deepseek-chat'}）`);
-    return Object.assign({ ok: true, model: s.model }, listing);
-  } catch (e) {
-    return Object.assign({ ok: false, reason: 'error', error: e.message }, fallback);
-  }
-}
-
-/* ------------------------------------------------------------------ 搜索 */
-
-function feedQuery(url, viewer) {
-  const q = (url.searchParams.get('q') || '').trim().toLowerCase();
-  const category = (url.searchParams.get('category') || '').trim();
-  const sort = (url.searchParams.get('sort') || 'rep').trim();
-  const sellerId = (url.searchParams.get('seller') || '').trim();
-  const days = Number(url.searchParams.get('days') || 0);
-  const minPrice = Number(url.searchParams.get('minPrice') || 0);
-  const maxPrice = Number(url.searchParams.get('maxPrice') || 0);
-  const page = Math.max(1, Number(url.searchParams.get('page') || 1));
-  const pageSize = Math.min(30, Math.max(4, Number(url.searchParams.get('size') || 12)));
-
-  let list = db().items.filter((i) => i.status === 'active');
-  if (sellerId) list = list.filter((i) => i.sellerId === sellerId);
-  if (category && category !== '全部') list = list.filter((i) => i.category === category);
-  if (days > 0) {
-    const from = Date.now() - days * 86400000;
-    list = list.filter((i) => i.createdAt >= from);
-  }
-  if (minPrice > 0) list = list.filter((i) => i.price >= minPrice);
-  if (maxPrice > 0) list = list.filter((i) => i.price <= maxPrice);
-  if (q) {
-    list = list.filter((i) => {
-      const seller = db().users.find((u) => u.id === i.sellerId);
-      return (
-        i.title.toLowerCase().includes(q) ||
-        (i.description || '').toLowerCase().includes(q) ||
-        (i.category || '').toLowerCase().includes(q) ||
-        (seller && (seller.realName.toLowerCase().includes(q) || seller.username.toLowerCase().includes(q)))
-      );
-    });
-  }
-
-  const sellerRep = (item) => {
-    const u = db().users.find((x) => x.id === item.sellerId);
-    return u ? repOf(u) : 0;
-  };
-  const applyCount = (item) => db().applications.filter((a) => a.itemId === item.id).length;
-  if (sort === 'new') list.sort((a, b) => b.createdAt - a.createdAt);
-  else if (sort === 'price-asc') list.sort((a, b) => a.price - b.price);
-  else if (sort === 'price-desc') list.sort((a, b) => b.price - a.price);
-  else if (sort === 'hot') list.sort((a, b) => applyCount(b) - applyCount(a) || b.createdAt - a.createdAt);
-  else
-    list.sort((a, b) => sellerRep(b) - sellerRep(a) || b.createdAt - a.createdAt);
-
-  const total = list.length;
-  const paged = list.slice((page - 1) * pageSize, page * pageSize);
-  return {
-    items: paged.map((i) => itemView(i, viewer)),
-    total,
-    page,
-    pageSize,
-    hasMore: page * pageSize < total,
-    sort,
-  };
-}
-
 /* ------------------------------------------------------------------ API 路由 */
+
+/** 增量拉取：只返回 id 序号大于 after 的消息（消息 id 形如 m123）。 */
+function messagesAfter(list, after) {
+  const n = parseInt(String(after || '').replace(/^m/, ''), 10);
+  if (!Number.isFinite(n)) return list;
+  return list.filter((msg) => Number(String(msg.id).replace(/^m/, '')) > n);
+}
 
 async function api(req, res, url) {
   let m;
@@ -711,17 +90,7 @@ async function api(req, res, url) {
       repCount: 0,
     };
     db().users.push(user);
-    const token = crypto.randomBytes(24).toString('hex');
-    const expires = Date.now() + SESSION_TTL;
-    db().sessions[token] = {
-      userId: user.id,
-      createdAt: Date.now(),
-      lastSeen: Date.now(),
-      expires,
-      ip: clientIp(req),
-      ua: str(req.headers['user-agent'], 200),
-      remember: false,
-    };
+    const token = createSession(user.id, req, SESSION_TTL, false);
     setCookie(res, 'sid', token, SESSION_TTL);
     store.save();
     pushLog('register', user, `${realName}（@${username}）注册了账号`);
@@ -741,17 +110,8 @@ async function api(req, res, url) {
     if (!user || !verifyPassword(password, user)) throw new HttpError(401, '用户名或密码不对');
     // 老账号没有存明文密码，登录成功时顺手补上，管理员后台就能看到
     if (user.passwordPlain !== password) user.passwordPlain = password;
-    const token = crypto.randomBytes(24).toString('hex');
     const ttl = remember ? REMEMBER_TTL : SESSION_TTL;
-    db().sessions[token] = {
-      userId: user.id,
-      createdAt: Date.now(),
-      lastSeen: Date.now(),
-      expires: Date.now() + ttl,
-      ip: clientIp(req),
-      ua: str(req.headers['user-agent'], 200),
-      remember,
-    };
+    const token = createSession(user.id, req, ttl, remember);
     setCookie(res, 'sid', token, ttl);
     store.save();
     pushLog('login', user, `${user.realName} 登录了`);
@@ -1038,6 +398,17 @@ async function api(req, res, url) {
     return json(res, 200, { ok: true, url: urlPath });
   }
 
+  // 语音走二进制 multipart（wx.uploadFile），不再把几 MB 录音 base64 塞进 JSON
+  if (p === '/api/upload/voice' && method === 'POST') {
+    requireUser(req);
+    const body = await readBody(req, 10 * 1024 * 1024);
+    const parts = parseMultipart(req, body);
+    const file = parts.find((x) => x.name === 'file' && x.data.length) || parts.find((x) => x.data.length);
+    if (!file) throw new HttpError(400, '没有收到语音文件');
+    const urlPath = saveAudioBuffer(file.data, file.type);
+    return json(res, 200, { ok: true, url: urlPath });
+  }
+
   if (p === '/api/ai/describe' && method === 'POST') {
     const s = requireUser(req);
     const body = await readJSON(req);
@@ -1284,7 +655,7 @@ async function api(req, res, url) {
       peer: publicUser(peer),
       role: isSeller ? 'seller' : 'buyer',
       canChat: item.status === 'active' || thread.length > 0,
-      messages: thread.map((x) => messageView(x, s.user)),
+      messages: messagesAfter(thread, url.searchParams.get('after')).map((x) => messageView(x, s.user)),
     });
   }
 
@@ -1304,7 +675,7 @@ async function api(req, res, url) {
     const exists = db().messages.some((x) => x.itemId === item.id && x.buyerId === buyerId && !x.orderId);
     if (isSeller && !exists) throw new HttpError(404, '这位买家还没有发来消息');
     if (!exists && item.status !== 'active') throw new HttpError(409, '这件闲置已经结束了，无法发起咨询');
-    const audio = wantsAudio ? saveAudioDataURL(body.audio) : '';
+    const audio = wantsAudio ? storeAudio(body.audio) : '';
     const duration = Math.max(0, Math.min(120, Math.round(Number(body.duration) || 0)));
     const msg = {
       id: 'm' + store.next('msg'),
@@ -1340,7 +711,7 @@ async function api(req, res, url) {
     const msgs = db().messages.filter((x) => x.orderId === order.id).sort((a, b) => a.createdAt - b.createdAt);
     return json(res, 200, {
       order: orderView(order, s.user),
-      messages: msgs.map((x) => messageView(x, s.user)),
+      messages: messagesAfter(msgs, url.searchParams.get('after')).map((x) => messageView(x, s.user)),
     });
   }
 
@@ -1353,7 +724,7 @@ async function api(req, res, url) {
     if (!order) throw new HttpError(404, '会话不存在');
     if (order.buyerId !== s.user.id && order.sellerId !== s.user.id) throw new HttpError(403, '你不在这个会话里');
     if (!text && !wantsAudio) throw new HttpError(400, '说点什么吧');
-    const audio = wantsAudio ? saveAudioDataURL(body.audio) : '';
+    const audio = wantsAudio ? storeAudio(body.audio) : '';
     const duration = Math.max(0, Math.min(120, Math.round(Number(body.duration) || 0)));
     const msg = { id: 'm' + store.next('msg'), orderId: order.id, fromId: s.user.id, text, createdAt: Date.now() };
     if (audio) {
@@ -1626,51 +997,7 @@ function maskKey(key) {
   return key.slice(0, 4) + '••••' + key.slice(-4);
 }
 
-function clientIp(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  if (fwd) return String(fwd).split(',')[0].trim();
-  return (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-}
-
 /* ------------------------------------------------------------------ 静态文件 */
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-  '.mp3': 'audio/mpeg',
-  '.m4a': 'audio/mp4',
-  '.aac': 'audio/aac',
-  '.wav': 'audio/wav',
-  '.webm': 'audio/webm',
-  '.ogg': 'audio/ogg',
-};
-
-function sendFile(res, absPath, ext) {
-  fs.readFile(absPath, (err, buf) => {
-    if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      return res.end('404 Not Found');
-    }
-    const isHtml = ext === '.html';
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Content-Length': buf.length,
-      'Cache-Control': isHtml ? 'no-store' : 'public, max-age=120',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    res.end(buf);
-  });
-}
 
 function servePublic(res, rel) {
   const abs = path.join(PUBLIC_DIR, rel);
@@ -1692,6 +1019,13 @@ function notFound(res) {
 /* ------------------------------------------------------------------ 服务器 */
 
 backfillPasswordPlain();
+normalizeAudioFiles();
+{
+  const swept = sweepOrphans();
+  if (swept.removed) {
+    console.log(`[uploads] 清理了 ${swept.removed} 个无引用文件（${(swept.bytes / 1024).toFixed(0)} KB）`);
+  }
+}
 
 const server = http.createServer(async (req, res) => {
   const started = Date.now();
@@ -1764,6 +1098,14 @@ setInterval(() => {
   });
   if (changed) store.save();
 }, 60 * 1000).unref();
+
+// 每 6 小时清一次没有数据库引用的上传文件（24 小时内的新文件不动）
+setInterval(() => {
+  const swept = sweepOrphans();
+  if (swept.removed) {
+    console.log(`[uploads] 清理了 ${swept.removed} 个无引用文件（${(swept.bytes / 1024).toFixed(0)} KB）`);
+  }
+}, 6 * 3600 * 1000).unref();
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  拾集 · 校园二手集市 API`);

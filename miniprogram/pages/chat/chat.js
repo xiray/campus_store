@@ -1,6 +1,7 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
 const config = require('../../utils/config');
+const image = require('../../utils/image');
 const recorder = require('../../utils/recorder');
 const themeUtil = require('../../utils/theme');
 
@@ -129,25 +130,40 @@ Page({
     if (!silent) this.setData({ loading: true });
     try {
       const isItem = this.data.mode === 'item';
-      const url = isItem
+      const last = this.data.messages[this.data.messages.length - 1];
+      const after = silent && this._loaded && last ? last.id : '';
+      let url = isItem
         ? '/api/chat/item/' +
           this.data.itemId +
           (this.data.peerId ? '?peer=' + encodeURIComponent(this.data.peerId) : '')
         : '/api/chat/' + this.data.id;
+      if (after) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'after=' + encodeURIComponent(after);
       const d = await api.get(url);
+
+      // 轮询只取比最后一条更新的消息，追加而不是整段重拉
+      if (after) {
+        const fresh = decorateMessages(d.messages).filter(
+          (msg) => !this.data.messages.some((old) => old.id === msg.id)
+        );
+        if (!fresh.length) return;
+        const messages = this.data.messages.concat(fresh);
+        this.setData({ messages, intoView: 'msg-' + fresh[fresh.length - 1].id });
+        return;
+      }
+
       const messages = decorateMessages(d.messages);
-      if (silent && messages.length === this.data.messages.length && this.data.order) return;
+      this._loaded = true;
       const session = isItem ? decorateInquiry(d) : decorateOrder(d.order);
       if (isItem && !this.data.peerId && d.role === 'seller' && d.peer) {
         this.setData({ peerId: d.peer.id });
       }
-      const last = messages[messages.length - 1];
+      const lastOne = messages[messages.length - 1];
       this.setData({
         order: session,
         messages,
         loading: false,
         error: '',
-        intoView: last ? 'msg-' + last.id : '',
+        intoView: lastOne ? 'msg-' + lastOne.id : '',
       });
       if (session && session.otherName) {
         wx.setNavigationBarTitle({ title: '与 ' + session.otherName + ' 私信' });
@@ -177,8 +193,24 @@ Page({
     audio.onEnded(() => this.clearPlaying());
     audio.onStop(() => this.clearPlaying());
     audio.onError(() => {
-      this.clearPlaying();
-      wx.showToast({ title: '语音播放失败', icon: 'none' });
+      // 有些环境不允许 InnerAudioContext 直接播 http:// 地址，
+      // 和服务端/协议无关时，退一步下载成本地临时文件再播。
+      const src = this._playingSrc;
+      const id = this._playingId;
+      if (!this._playingLocal && src && /^http:\/\//i.test(src) && id) {
+        this._playingLocal = true;
+        image
+          .localize(src)
+          .then((path) => {
+            if (this._playingId !== id) return;
+            if (!path || path === src) return this.failPlay();
+            this._audio.src = path;
+            this._audio.play();
+          })
+          .catch(() => this.failPlay());
+        return;
+      }
+      this.failPlay();
     });
     this._audio = audio;
   },
@@ -273,8 +305,9 @@ Page({
     if (!session) return;
     try {
       wx.showToast({ title: '发送语音…', icon: 'none', duration: 800 });
-      const base64 = await api.readFileBase64(filePath);
-      const payload = { audio: 'data:audio/mpeg;base64,' + base64, duration: seconds };
+      const uploaded = await api.uploadFile('/api/upload/voice', filePath, 'file');
+      if (!uploaded || !uploaded.url) throw new Error('语音上传失败，请重试');
+      const payload = { audio: uploaded.url, duration: seconds };
       if (this.data.mode === 'item') {
         if (session.role === 'seller') payload.buyerId = this.data.peerId;
         await api.post('/api/chat/item/' + this.data.itemId, payload);
@@ -297,7 +330,9 @@ Page({
       return;
     }
     if (!this._audio) this.initAudio();
-    this._audio.stop();
+    this._playingSrc = src;
+    this._playingLocal = false;
+    // 直接换 src 会停掉上一条，避免 stop() 的异步回调把新的播放状态清掉
     this._audio.src = src;
     this._audio.play();
     this._playingId = id;
@@ -307,8 +342,15 @@ Page({
     });
   },
 
+  failPlay() {
+    this.clearPlaying();
+    wx.showToast({ title: '语音播放失败，检查网络或服务端是否在运行', icon: 'none' });
+  },
+
   clearPlaying() {
     this._playingId = '';
+    this._playingSrc = '';
+    this._playingLocal = false;
     if (!this.data.playingId) return;
     this.setData({
       playingId: '',

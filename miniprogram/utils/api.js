@@ -136,6 +136,37 @@ function toDataUrl(base64) {
   return 'data:' + mime + ';base64,' + base64;
 }
 
+/** 上传本地文件（multipart），返回服务端解析后的 JSON；语音走这条 */
+function uploadFile(path, filePath, name) {
+  const url = /^https?:\/\//i.test(path) ? path : config.getBaseUrl() + path;
+  const header = { 'x-client': 'miniprogram' };
+  const token = getToken();
+  if (token) header['x-session-token'] = token;
+  return new Promise((resolve, reject) => {
+    wx.uploadFile({
+      url,
+      filePath,
+      name: name || 'file',
+      header,
+      timeout: 35000,
+      success(res) {
+        let data = {};
+        try {
+          data = JSON.parse(res.data || '{}');
+        } catch (e) {}
+        if (res.statusCode >= 200 && res.statusCode < 300) return resolve(data);
+        if (res.statusCode === 401) clearToken();
+        const err = new Error(data.error || '上传失败（' + res.statusCode + '）');
+        err.status = res.statusCode;
+        reject(err);
+      },
+      fail() {
+        reject(new Error('上传失败，检查网络和服务地址（' + config.getBaseUrl() + '）'));
+      },
+    });
+  });
+}
+
 /** 上传本地图片，返回 /uploads/xxx 路径 */
 async function uploadImage(filePath) {
   const compressed = await compress(filePath, 76);
@@ -171,6 +202,7 @@ module.exports = {
   setAdminToken,
   clearAdminToken,
   readFileBase64,
+  uploadFile,
   uploadImage,
   imageToDataUrl,
 };
