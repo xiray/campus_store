@@ -194,6 +194,8 @@ button.btn::after {
   display: inline-flex;
   align-items: center;
   gap: 8rpx;
+  flex: 0 0 auto; /* 万一被放进 flex 容器，也不允许被压缩 / 拉伸 */
+  align-self: flex-start;
   padding: 12rpx 24rpx;
   border-radius: 999rpx;
   border: 1rpx solid var(--line);
@@ -214,13 +216,27 @@ button.btn::after {
   font-size: 20rpx;
   opacity: 0.55;
 }
+/* 横向分类条：不要用 flex。
+   scroll-view + enable-flex 在首帧渲染 / 热重载时会把内容高度按整页算，
+   .chip 作为 flex 子项被 stretch 拉成满屏高的竖条（比例爆炸）。
+   这里改用 inline-flex 流式排布 + 固定行高，任何时刻都不会被撑开。 */
 .chip-row {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 14rpx;
+  display: block;
+  width: 100%;
+  height: 72rpx;
+  box-sizing: border-box;
   overflow-x: auto;
   padding: 4rpx 0 8rpx;
   white-space: nowrap;
+  font-size: 0; /* 消除 inline 元素之间的空白间隙 */
+  -webkit-overflow-scrolling: touch;
+}
+.chip-row .chip {
+  vertical-align: top;
+  margin-right: 14rpx;
+}
+.chip-row .chip:last-child {
+  margin-right: 0;
 }
 .chip-row-wrap {
   display: flex;

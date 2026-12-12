@@ -39,7 +39,7 @@
       <text class="sub">{{total}} 件闲置</text>
     </view>
 
-    <scroll-view class="chip-row" scroll-x enable-flex show-scrollbar="{{false}}">
+    <scroll-view class="chip-row" scroll-x show-scrollbar="{{false}}">
       <view class="chip {{feed.category === '全部' ? 'active' : ''}}" data-name="全部" bindtap="onCategory">全部</view>
       <view
         wx:for="{{catChips}}"

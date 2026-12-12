@@ -13,3 +13,4 @@ data/uploads/
 next-env.d.ts
 .workbuddy/
 miniprogram/project.private.config.json
+.DS_Store

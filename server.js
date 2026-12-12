@@ -212,7 +212,8 @@ async function api(req, res, url) {
       .map((u, idx) => ({
         ...publicUser(u),
         rank: idx + 1,
-        sold: db().items.filter((i) => i.sellerId === u.id && i.status === 'soldout').length,
+        // 与同学主页口径保持一致：卖出数按已完成订单统计，而不是「已售罄商品数」
+        sold: db().orders.filter((o) => o.sellerId === u.id && (o.status || 'active') === 'completed').length,
         listed: db().items.filter((i) => i.sellerId === u.id && i.status === 'active').length,
       }));
     return json(res, 200, { users: list });
@@ -382,6 +383,7 @@ async function api(req, res, url) {
       if (a.itemId === item.id && a.status === 'pending') {
         a.status = 'rejected';
         a.reason = '卖家已下架商品';
+        a.decidedAt = Date.now();
         notify(a.buyerId, 'decision', `《${item.title}》已被卖家下架，你的申请自动关闭`, { link: 'applications' });
       }
     });
@@ -410,11 +412,10 @@ async function api(req, res, url) {
   }
 
   if (p === '/api/ai/describe' && method === 'POST') {
-    const s = requireUser(req);
+    requireUser(req);
     const body = await readJSON(req);
     const image = String(body.image || '');
     if (!IMAGE_RE.test(image)) throw new HttpError(400, '图片数据无效');
-    if (db().stats.aiUsedToday == null) db().stats.aiUsedToday = 0;
     const result = await aiDescribe({
       image,
       title: str(body.title, 60),
@@ -538,14 +539,17 @@ async function api(req, res, url) {
     app.orderId = order.id;
     app.ackBuyer = false;
 
-    db().applications.forEach((a) => {
-      if (a.itemId === item.id && a.status === 'pending' && a.id !== app.id) {
-        a.status = 'rejected';
-        a.reason = '商品库存已被其他申请买完';
-        a.decidedAt = Date.now();
-        notify(a.buyerId, 'decision', `《${item.title}》的库存已被其他申请买完，你的申请自动关闭`, { link: 'applications' });
-      }
-    });
+    // 只有库存被买完才自动关闭其他待审申请；还有库存时留给卖家逐条处理
+    if (soldout) {
+      db().applications.forEach((a) => {
+        if (a.itemId === item.id && a.status === 'pending' && a.id !== app.id) {
+          a.status = 'rejected';
+          a.reason = '商品库存已被其他申请买完';
+          a.decidedAt = Date.now();
+          notify(a.buyerId, 'decision', `《${item.title}》的库存已被其他申请买完，你的申请自动关闭`, { link: 'applications' });
+        }
+      });
+    }
 
     notify(app.buyerId, 'decision', `卖家同意了你的申请：《${item.title}》×${app.qty}。去和卖家约个面交时间吧`, {
       link: 'orders',
@@ -823,7 +827,8 @@ async function api(req, res, url) {
     target.repCount = (target.repCount || 0) + 1;
     const item = db().items.find((i) => i.id === order.itemId);
     notify(targetId, 'rate', `${s.user.realName} 给了你 ${score} 星评价${comment ? '：' + comment : ''}`, {
-      link: 'orders',
+      // 被评价的是卖家时去「我的生意」，是买家时去「我的购买」
+      link: role === 'buyer' ? 'business' : 'orders',
       orderId: order.id,
     });
     store.save();
@@ -1115,12 +1120,33 @@ server.listen(PORT, HOST, () => {
   console.log(`  ➜  数据    ${store.DB_FILE}\n`);
 });
 
-function shutdown() {
+/** 退出前同步落盘：进程正常退出、信号退出和致命异常都走这里，避免丢掉 debounce 窗口内的改动。 */
+function flushAndExit(code) {
   try {
     store.flush();
-  } catch (e) {}
-  process.exit(0);
+  } catch (e) {
+    console.error('[store] 退出前落盘失败', e.message);
+  }
+  process.exit(code);
+}
+
+function shutdown() {
+  flushAndExit(0);
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
-process.on('uncaughtException', (e) => console.error('[fatal]', e));
+// 兜底：任何未显式 flush 的 process.exit 也先写盘
+process.on('exit', () => {
+  try {
+    store.flush();
+  } catch (e) {}
+});
+// 未捕获异常后进程状态不可信，落盘后退出，避免继续服务并丢掉最后一批写入
+process.on('uncaughtException', (e) => {
+  console.error('[fatal]', e);
+  flushAndExit(1);
+});
+process.on('unhandledRejection', (e) => {
+  console.error('[fatal] unhandledRejection', e);
+  flushAndExit(1);
+});

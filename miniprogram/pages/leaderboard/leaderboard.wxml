@@ -27,7 +27,7 @@
           </view>
           <view class="rank-meta">
             <text class="stars">{{item.starsText}}</text>
-            <text>{{item.repCount}} 次评价 · 在架 {{item.listed}} 件</text>
+            <text>{{item.repCount}} 次评价 · 成交 {{item.sold}} 单 · 在架 {{item.listed}} 件</text>
           </view>
         </view>
         <view class="rank-point">

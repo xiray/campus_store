@@ -4,24 +4,24 @@
 
 ## 快速开始
 
-1. **重启服务端**（必须）：本次为小程序增加了 token 会话能力，旧进程不认 `x-session-token`。
+1. **启动服务端**：小程序通过 `x-session-token` 访问 API。
 
    ```bash
-   cd D:\campus_store
+   cd campus_store          # 项目根目录
    npm start
    ```
 
-   服务端仍然监听 `3000`，网页端 Cookie 登录逻辑没有变化。
+   服务端默认监听 `3000`，根路径状态页和网页版 `/admin` 仍可访问。
 
 2. 用**微信开发者工具**导入目录：
 
    ```
-   D:\campus_store\miniprogram
+   miniprogram/
    ```
 
-   - AppID 可选「测试号」，或填自己的小程序 AppID（`project.config.json` 里默认是 `touristappid`）。
+   - AppID 可用项目里预填的 AppID，也可以换成自己的小程序 AppID 或测试号（见 `project.config.json`）。
    - 打开「详情 → 本地设置」，勾选 **不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书**。
-   - 默认服务端地址是本机局域网 IP `http://192.168.50.227:3000`，开发者工具和同一个 Wi-Fi 下的手机都可以直接用；电脑 IP 变了见下方「真机调试」。
+   - 默认服务端地址由项目根目录的 `npm run lan-ip` 写入，当前是 `http://10.20.239.42:3000`，开发者工具和同一个 Wi-Fi 下的手机都可以直接用；电脑 IP 变了见下方「真机调试」。
 
 3. 编译运行。演示账号（密码都是 `123456`）：
 
@@ -140,7 +140,7 @@ miniprogram/
 项目根目录提供了静态检查脚本（页面文件齐全、WXML 标签闭合、事件处理函数存在、组件路径、require 路径）：
 
 ```bash
-cd D:\campus_store
+cd campus_store          # 项目根目录
 node check-mp.js
 ```
 

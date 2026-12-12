@@ -16,7 +16,22 @@
     "checkInvalidKey": true,
     "checkSiteMap": true,
     "uploadWithSourceMap": true,
-    "useMultiFrameRuntime": true
+    "useMultiFrameRuntime": true,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
   },
   "compileType": "miniprogram",
   "libVersion": "2.33.0",
@@ -25,5 +40,7 @@
   "condition": {},
   "miniprogramRoot": "./",
   "srcMiniprogramRoot": "./",
-  "isGameTourist": false
+  "isGameTourist": false,
+  "simulatorPluginLibVersion": {},
+  "editorSetting": {}
 }
