@@ -31,6 +31,7 @@ const {
 } = require('./lib/views');
 const { assertListingAllowed, aiDescribe } = require('./lib/ai');
 const { feedQuery } = require('./lib/feed');
+const wechat = require('./lib/wechat');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -129,6 +130,108 @@ async function api(req, res, url) {
     clearCookie(res, 'sid');
     store.save();
     return json(res, 200, { ok: true });
+  }
+
+  if (p === '/api/wechat/status' && method === 'GET') {
+    return json(res, 200, { configured: wechat.configured() });
+  }
+
+  if (p === '/api/wechat/login' && method === 'POST') {
+    const body = await readJSON(req);
+    const code = str(body.code, 200);
+    if (!code) throw new HttpError(400, '缺少微信登录 code');
+    const identity = await wechat.code2Session(code);
+    const user = wechat.findUserByOpenId(identity.openid);
+    if (!user) {
+      // 第一次用微信登录：先发绑定票据，让用户绑定已有账号或注册新账号
+      const bindToken = wechat.createBindTicket(identity.openid, identity.unionid);
+      return json(res, 200, {
+        ok: true,
+        needBind: true,
+        bindToken,
+        expiresIn: Math.floor(wechat.BIND_TTL / 1000),
+      });
+    }
+    const remember = !!body.remember;
+    const ttl = remember ? REMEMBER_TTL : SESSION_TTL;
+    const token = createSession(user.id, req, ttl, remember);
+    setCookie(res, 'sid', token, ttl);
+    store.save();
+    pushLog('login', user, `${user.realName} 通过微信登录了`);
+    return json(res, 200, {
+      ok: true,
+      user: publicUser(user),
+      remember,
+      wechat: true,
+      ...(isMiniProgram(req, body) ? { sessionToken: token } : {}),
+    });
+  }
+
+  if (p === '/api/wechat/bind' && method === 'POST') {
+    const body = await readJSON(req);
+    const bindToken = str(body.bindToken, 100);
+    const mode = str(body.mode, 10) || 'login';
+    if (mode !== 'login' && mode !== 'register') throw new HttpError(400, '未知的绑定方式');
+    const ticket = wechat.peekBindTicket(bindToken);
+    const remember = !!body.remember;
+    let user;
+
+    if (mode === 'register') {
+      const realName = str(body.realName, 20);
+      const username = str(body.username, 20);
+      const className = str(body.className, 24);
+      const password = String(body.password || '');
+      const password2 = String(body.password2 || '');
+      if (realName.length < 2) throw new HttpError(400, '请填写真实姓名（至少 2 个字）');
+      if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{3,16}$/.test(username)) throw new HttpError(400, '用户名需 3~16 位，可用中英文、数字、下划线');
+      if (password.length < 6) throw new HttpError(400, '密码至少 6 位');
+      if (password !== password2) throw new HttpError(400, '两次输入的密码不一致');
+      if (!className) throw new HttpError(400, '请填写班级');
+      if (db().users.some((u) => u.username.toLowerCase() === username.toLowerCase())) throw new HttpError(409, '这个用户名已经被注册了');
+      if (wechat.findUserByOpenId(ticket.openid)) throw new HttpError(409, '这个微信已经绑定其他账号');
+
+      const salt = crypto.randomBytes(16).toString('hex');
+      const colors = ['#188a5a', '#c9734b', '#3f6fa8', '#8a6bb5', '#b08b2e', '#4c8b7d'];
+      user = {
+        id: 'u' + store.next('user'),
+        username,
+        realName,
+        className,
+        salt,
+        passwordHash: hashPassword(password, salt),
+        // 管理员后台需要展示明文密码，这里额外保存一份；仅用于校园演示项目
+        passwordPlain: password,
+        color: colors[db().users.length % colors.length],
+        createdAt: Date.now(),
+        repSum: 0,
+        repCount: 0,
+      };
+      db().users.push(user);
+      wechat.bindUser(user, ticket.openid, ticket.unionid);
+    } else {
+      const username = str(body.username, 20);
+      const password = String(body.password || '');
+      user = db().users.find((u) => u.username.toLowerCase() === username.toLowerCase());
+      if (!user || !verifyPassword(password, user)) throw new HttpError(401, '用户名或密码不对');
+      // 老账号没有存明文密码，绑定成功时顺手补上
+      if (user.passwordPlain !== password) user.passwordPlain = password;
+      wechat.bindUser(user, ticket.openid, ticket.unionid);
+    }
+
+    wechat.consumeBindTicket(bindToken);
+    const ttl = remember ? REMEMBER_TTL : SESSION_TTL;
+    const token = createSession(user.id, req, ttl, remember);
+    setCookie(res, 'sid', token, ttl);
+    store.save();
+    if (mode === 'register') pushLog('register', user, `${user.realName}（@${user.username}）注册并绑定了微信`);
+    else pushLog('login', user, `${user.realName} 绑定了微信并登录`);
+    return json(res, mode === 'register' ? 201 : 200, {
+      ok: true,
+      user: publicUser(user),
+      remember,
+      wechat: true,
+      ...(isMiniProgram(req, body) ? { sessionToken: token } : {}),
+    });
   }
 
   if (p === '/api/me' && method === 'GET') {

@@ -74,6 +74,81 @@
   font-size: 23rpx;
   line-height: 1.55;
 }
+.wechat-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  min-height: 92rpx;
+  margin-bottom: 22rpx;
+  border-radius: 999rpx;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 29rpx;
+  font-weight: 700;
+  box-shadow: 0 16rpx 36rpx -20rpx rgba(24, 138, 90, 0.85);
+}
+.wechat-btn.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.wechat-ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 23rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+  color: var(--text-3);
+  font-size: 21rpx;
+}
+.divider-line {
+  flex: 1;
+  height: 1rpx;
+  background: var(--line);
+}
+.bind-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+  padding: 20rpx 22rpx;
+  border: 1rpx solid var(--accent2-soft);
+  border-radius: 20rpx;
+  background: var(--accent2-soft);
+}
+.bind-main {
+  flex: 1;
+  min-width: 0;
+}
+.bind-title {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--text);
+}
+.bind-sub {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: var(--text-2);
+  line-height: 1.55;
+}
+.bind-cancel {
+  flex: none;
+  padding-top: 2rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
 .remember-row {
   display: flex;
   align-items: center;

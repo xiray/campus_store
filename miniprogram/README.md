@@ -11,7 +11,7 @@
    npm start
    ```
 
-   服务端默认监听 `3000`，根路径状态页和网页版 `/admin` 仍可访问。
+   服务端默认监听 `3000`，根路径状态页和网页版 `/admin` 仍可访问。要启用微信一键登录，启动时额外设置小程序 AppSecret：`WX_SECRET=... npm start`（AppID 默认读取 `project.config.json`）。
 
 2. 用**微信开发者工具**导入目录：
 
@@ -19,9 +19,9 @@
    miniprogram/
    ```
 
-   - AppID 可用项目里预填的 AppID，也可以换成自己的小程序 AppID 或测试号（见 `project.config.json`）。
+   - AppID 用项目里预填的实际 AppID（微信登录需要它对应的 AppSecret）；只体验账号密码登录时也可以换成自己的 AppID 或测试号（见 `project.config.json`）。
    - 打开「详情 → 本地设置」，勾选 **不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书**。
-   - 默认服务端地址由项目根目录的 `npm run lan-ip` 写入，当前是 `http://10.20.239.42:3000`，开发者工具和同一个 Wi-Fi 下的手机都可以直接用；电脑 IP 变了见下方「真机调试」。
+   - 默认服务端地址由项目根目录的 `npm run lan-ip` 写入 `miniprogram/utils/config.js`（当前是 `http://192.168.50.29:3000`，以该文件为准），开发者工具和同一个 Wi-Fi 下的手机都可以直接用；电脑 IP 变了见下方「真机调试」。
 
 3. 编译运行。演示账号（密码都是 `123456`）：
 
@@ -65,6 +65,7 @@
 - **售前咨询**：详情页「问卖家」即可按商品开聊，成交前也能问成色、配件和面交时间；成交后继续使用订单私信。
 - **同学主页**：在售闲置、卖出/买到/评价统计、全部交易评价。
 - **收藏 / 通知 / 私信 / 信誉排行榜 / 使用指南**。
+- **微信登录**：登录页「微信一键登录」，第一次使用需绑定已有账号或注册新账号，之后同一微信可直接进入；一个微信只对应一个账号。
 - **语音消息**：聊天页长按输入框（或输入框左下角的话筒按钮）录音，松开发送语音，上滑取消；点语音气泡播放，再点停止。用小程序原生录音，不需要任何插件。
 - **管理后台**：我的 → 管理后台，输入管理员口令（默认 `sasu123456`，即服务端 `MONITOR_PASSWORD`）后，可查看全部账号的明文密码、搜索账号、一键显示/复制密码、重置密码（重置后该账号登录态失效），查看账号/商品/待处理/订单/在线概览，并在「AI 配置」里修改 API Key、Base URL 和模型（保存后立即生效）。管理员口令只用于这一页，和普通账号登录无关；登录态是单独的 `mp_admin_token`（`x-monitor-token` 头，12 小时有效）。
 - **外观**：原网页版同一套米色纸感 + 墨绿强调色设计，支持深色模式（我的 → 深色模式），所有页面同步。
@@ -117,6 +118,7 @@ miniprogram/
 - 登录 / 注册：当请求头带 `x-client: miniprogram` 时，响应额外包含 `sessionToken`；网页端仍只下发 HttpOnly `sid` Cookie。
 - 会话识别：`sessionOf()` 依次尝试 Cookie `sid`、`x-session-token` 头、`Authorization: Bearer <token>`。
 - 退出登录：同样支持上述三种令牌来源。
+- 微信登录：`GET /api/wechat/status` 返回是否已配置；`POST /api/wechat/login` 用 `{ code, remember }` 换 openid，已绑定时直接返回 `sessionToken`，未绑定时返回 `{ needBind: true, bindToken }`；`POST /api/wechat/bind` 用 `{ bindToken, mode: "login" | "register", ... }` 绑定已有账号或注册并绑定。
 - 图片：小程序把压缩后的图片读成 base64 data URL，走原有 `POST /api/upload`；服务端按真实图片类型保存为 png/jpg/webp。
 - AI：沿用 `POST /api/ai/describe`，返回 `title` / `price` / `description` 三项；未配置 Key 时返回简短的模板信息。
 - AI 配置：管理后台用 `GET/POST /api/monitor/settings` 读取/更新，POST 接受 `{ apiKey, baseUrl, model }`，`{ clearKey: true }` 清除 Key；Base URL 必须以 `http://` 或 `https://` 开头。
@@ -132,6 +134,7 @@ miniprogram/
 
 - **网页版已移除**：主站和 9 屏介绍页都不在工作区里；小程序里的「使用指南」页承载流程和 FAQ。管理后台既可以在小程序里打开（我的 → 管理后台），服务端也保留了网页版 `/admin`。
 - **AI 配置入口**：在「我的 → 管理后台 → AI 配置」或网页 `/admin` 里修改 API Key、Base URL 和模型，保存后立即生效；也可以停掉服务后手动编辑 `data/db.json` 的 `settings`。
+- **微信登录需要 AppSecret**：服务端启动时设置 `WX_SECRET` 才会启用；`WX_SECRET` 只放环境变量，不要提交到仓库。
 - 没有做支付、担保交易、图片 OCR 等；仍是校园演示项目。
 - 真机访问 HTTP 局域网服务受微信域名校验限制，见上方「真机调试」。
 - 小程序没有 Cookie，退出/换服务器后需要重新登录（token 存在 `wx.setStorageSync('mp_token')`）。

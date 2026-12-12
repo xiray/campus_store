@@ -9,7 +9,9 @@ data/uploads/
 /uploads
 *.log
 *.tsbuildinfo
-.env*.local
+.env
+.env.*
+!.env.example
 next-env.d.ts
 .workbuddy/
 miniprogram/project.private.config.json
