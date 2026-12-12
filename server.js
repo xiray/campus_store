@@ -975,10 +975,19 @@ async function api(req, res, url) {
     requireMonitor(req);
     const body = await readJSON(req);
     const s = db().settings;
-    if (body.clearKey) s.apiKey = '';
-    else if (typeof body.apiKey === 'string' && body.apiKey.trim()) s.apiKey = body.apiKey.trim();
-    if (typeof body.baseUrl === 'string' && body.baseUrl.trim()) s.baseUrl = body.baseUrl.trim().replace(/\/+$/, '');
-    if (typeof body.model === 'string' && body.model.trim()) s.model = body.model.trim();
+    // 先校验再改内存，避免校验失败时留下未落盘的部分修改
+    let nextBaseUrl = null;
+    if (typeof body.baseUrl === 'string' && body.baseUrl.trim()) {
+      nextBaseUrl = body.baseUrl.trim().replace(/\/+$/, '');
+      if (!/^https?:\/\/[^\s/]+/i.test(nextBaseUrl)) throw new HttpError(400, 'Base URL 需要以 http:// 或 https:// 开头');
+    }
+    if (body.clearKey) {
+      s.apiKey = '';
+    } else if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
+      s.apiKey = str(body.apiKey, 200);
+    }
+    if (nextBaseUrl) s.baseUrl = nextBaseUrl;
+    if (typeof body.model === 'string' && body.model.trim()) s.model = str(body.model, 80);
     store.save();
     pushLog('settings', 'monitor', '更新了 DeepSeek API 配置');
     return json(res, 200, {

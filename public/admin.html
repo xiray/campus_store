@@ -279,6 +279,24 @@
   }
   .warn svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
 
+  /* ---------- AI 配置 ---------- */
+  .ai-form { padding: 16px 18px 18px; }
+  .ai-form .field { margin-bottom: 14px; }
+  .ai-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 0 14px;
+  }
+  .ai-form .hint {
+    margin: 10px 0 0;
+    color: var(--text-3);
+    font-size: 11.5px;
+    line-height: 1.6;
+  }
+  .ai-key { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); }
+  .ai-actions { display: flex; align-items: center; gap: 10px; }
+  .ai-actions .spacer { flex: 1; }
+
   .card {
     border: 1px solid var(--line);
     border-radius: 20px;
@@ -490,6 +508,7 @@
     .topbar-inner { padding: 10px 14px; }
     .brand-sub, .topbar .chip { display: none; }
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ai-grid { grid-template-columns: 1fr; }
     .card-head { padding: 12px 14px; }
     .search { width: 100%; order: 3; }
     .log-row .t { width: 92px; }
@@ -553,6 +572,37 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
       <span>本页会明文展示账号密码，仅供校园演示和找回使用。正式环境不应这样存储密码，也不要把这一页暴露到公网。</span>
     </div>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">AI 配置 <span class="count" id="aiState">未配置</span></div>
+        <div class="spacer"></div>
+        <span class="badge" id="aiBadge">未配置</span>
+      </div>
+      <form class="ai-form" id="aiForm" autocomplete="off">
+        <label class="field">
+          <span>DeepSeek API Key（当前 <b class="ai-key" id="aiKeyMasked">未配置</b>，留空不修改）</span>
+          <input class="input" id="aiKey" type="password" placeholder="sk-..." autocomplete="new-password">
+        </label>
+        <div class="ai-grid">
+          <label class="field">
+            <span>Base URL</span>
+            <input class="input" id="aiBaseUrl" type="url" placeholder="https://api.deepseek.com">
+          </label>
+          <label class="field">
+            <span>模型</span>
+            <input class="input" id="aiModel" type="text" placeholder="deepseek-chat">
+          </label>
+        </div>
+        <p class="form-error" id="aiError"></p>
+        <div class="ai-actions">
+          <button class="btn ghost small" type="button" id="aiClear">清除 Key</button>
+          <span class="spacer"></span>
+          <button class="btn small" type="submit" id="aiSave">保存配置</button>
+        </div>
+        <p class="hint">Key 只保存在服务端，不会下发到小程序。官方 deepseek-chat 不支持图片输入；需要按照片生成信息时，请换成支持视觉的 OpenAI 兼容服务。</p>
+      </form>
+    </section>
 
     <section class="card">
       <div class="card-head">
@@ -634,11 +684,22 @@
   const resetError = $('#resetError');
   const resetSub = $('#resetSub');
   const toastEl = $('#toast');
+  const aiForm = $('#aiForm');
+  const aiKey = $('#aiKey');
+  const aiBaseUrl = $('#aiBaseUrl');
+  const aiModel = $('#aiModel');
+  const aiKeyMasked = $('#aiKeyMasked');
+  const aiState = $('#aiState');
+  const aiBadge = $('#aiBadge');
+  const aiError = $('#aiError');
+  const aiClear = $('#aiClear');
+  const aiSave = $('#aiSave');
 
   const state = {
     users: [],
     logs: [],
     overview: null,
+    settings: null,
     showAll: false,
     revealed: new Set(),
     query: '',
@@ -702,15 +763,18 @@
 
   async function loadAll() {
     try {
-      const [users, overview, logs] = await Promise.all([
+      const [users, overview, logs, settings] = await Promise.all([
         request('/api/monitor/users'),
         request('/api/monitor/overview'),
         request('/api/monitor/logs'),
+        request('/api/monitor/settings'),
       ]);
       state.users = users.users || [];
       state.overview = overview;
       state.logs = logs.logs || [];
+      state.settings = settings;
       renderStats();
+      renderSettings();
       renderUsers();
       renderLogs();
       setServerChip(true, 'API 正常');
@@ -734,6 +798,18 @@
       '<div class="stat ' + (c.cls || '') + '"><div class="k">' + c.k + '</div><div class="v">' +
       (c.v == null ? '—' : esc(c.v)) + (c.suffix ? '<small>' + c.suffix + '</small>' : '') + '</div></div>'
     ).join('');
+  }
+
+  function renderSettings() {
+    const s = state.settings || {};
+    aiKeyMasked.textContent = s.apiKeyMasked || '未配置';
+    aiKey.value = '';
+    aiBaseUrl.value = s.baseUrl || 'https://api.deepseek.com';
+    aiModel.value = s.model || 'deepseek-chat';
+    aiState.textContent = s.configured ? '已配置' : '未配置';
+    aiBadge.textContent = s.configured ? '已配置' : '未配置';
+    aiBadge.className = 'badge' + (s.configured ? ' live' : '');
+    aiClear.disabled = !s.configured;
   }
 
   function visibleUsers() {
@@ -832,6 +908,7 @@
   $('#logoutBtn').addEventListener('click', async () => {
     try { await request('/api/monitor/logout', { method: 'POST' }); } catch (e) {}
     state.users = [];
+    state.settings = null;
     state.revealed.clear();
     showLogin();
     toast('已退出登录');
@@ -935,6 +1012,69 @@
     } finally {
       btn.disabled = false;
       btn.textContent = '确认重置';
+    }
+  });
+
+  /* ---------- AI 配置 ---------- */
+  aiForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    aiError.classList.remove('show');
+    const baseUrl = aiBaseUrl.value.trim().replace(/\/+$/, '');
+    const model = aiModel.value.trim();
+    if (!/^https?:\/\/[^\s/]+/i.test(baseUrl)) {
+      aiError.textContent = 'Base URL 需要以 http:// 或 https:// 开头';
+      aiError.classList.add('show');
+      return;
+    }
+    if (!model) {
+      aiError.textContent = '请填写模型名称';
+      aiError.classList.add('show');
+      return;
+    }
+    const payload = { baseUrl, model };
+    const key = aiKey.value.trim();
+    if (key) payload.apiKey = key;
+    aiSave.disabled = true;
+    aiSave.textContent = '保存中…';
+    try {
+      const data = await request('/api/monitor/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      state.settings = data.settings || data;
+      aiKey.value = '';
+      renderSettings();
+      toast('AI 配置已保存');
+      const logs = await request('/api/monitor/logs');
+      state.logs = logs.logs || [];
+      renderLogs();
+    } catch (err) {
+      aiError.textContent = err.message;
+      aiError.classList.add('show');
+    } finally {
+      aiSave.disabled = false;
+      aiSave.textContent = '保存配置';
+    }
+  });
+
+  aiClear.addEventListener('click', async () => {
+    if (!state.settings || !state.settings.configured) return;
+    if (!window.confirm('清除 API Key 后，AI 会回退到本地模板，确定吗？')) return;
+    try {
+      const data = await request('/api/monitor/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clearKey: true }),
+      });
+      state.settings = data.settings || data;
+      renderSettings();
+      toast('API Key 已清除');
+      const logs = await request('/api/monitor/logs');
+      state.logs = logs.logs || [];
+      renderLogs();
+    } catch (err) {
+      toast(err.message);
     }
   });
 

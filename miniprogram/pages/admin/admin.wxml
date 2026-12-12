@@ -86,6 +86,56 @@
         <text>本页明文展示账号密码，仅供校园演示和找回使用。正式环境不应这样存储密码，也不要把这一页给同学看。</text>
       </view>
 
+      <!-- AI 配置 -->
+      <view class="card ai-card">
+        <view class="ai-head">
+          <view class="grow">
+            <view class="ai-title">AI 配置</view>
+            <view class="ai-sub">DeepSeek / OpenAI 兼容接口 · Key 只保存在服务端</view>
+          </view>
+          <text class="badge {{ai.configured ? '' : 'badge-plain'}}">{{ai.configured ? '已配置' : '未配置'}}</text>
+        </view>
+        <view class="ai-body">
+          <view class="field">
+            <view class="label">API Key <text class="hint">{{ai.configured ? '当前 ' + ai.apiKeyMasked : '未配置'}}</text></view>
+            <input
+              class="input"
+              password
+              type="text"
+              value="{{aiKey}}"
+              placeholder="{{ai.configured ? '留空表示不修改' : 'sk-...'}}"
+              placeholder-class="input-placeholder"
+              bindinput="onAiKey"
+            />
+          </view>
+          <view class="field">
+            <view class="label">Base URL</view>
+            <input
+              class="input"
+              value="{{aiBaseUrl}}"
+              placeholder="https://api.deepseek.com"
+              placeholder-class="input-placeholder"
+              bindinput="onAiBaseUrl"
+            />
+          </view>
+          <view class="field">
+            <view class="label">模型</view>
+            <input
+              class="input"
+              value="{{aiModel}}"
+              placeholder="deepseek-chat"
+              placeholder-class="input-placeholder"
+              bindinput="onAiModel"
+            />
+          </view>
+          <view class="ai-actions">
+            <view wx:if="{{ai.configured}}" class="btn btn-sm btn-danger" hover-class="hover" bindtap="clearAiKey">清除 Key</view>
+            <view class="btn btn-sm btn-primary grow {{aiSaving ? 'disabled' : ''}}" hover-class="hover" bindtap="saveAi">{{aiSaving ? '保存中…' : '保存配置'}}</view>
+          </view>
+          <view class="hint-text ai-hint">官方 deepseek-chat 不支持图片输入；需要按照片生成信息时，请换成支持视觉的 OpenAI 兼容服务。</view>
+        </view>
+      </view>
+
       <view class="toolbar">
         <input
           class="input search"

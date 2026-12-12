@@ -24,6 +24,11 @@ Page({
     allCount: 0,
     keyword: '',
     showAll: false,
+    ai: { configured: false, apiKeyMasked: '', baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' },
+    aiKey: '',
+    aiBaseUrl: 'https://api.deepseek.com',
+    aiModel: 'deepseek-chat',
+    aiSaving: false,
   },
 
   onLoad() {
@@ -95,9 +100,10 @@ Page({
   async loadAll() {
     this.setData({ loading: true, error: '' });
     try {
-      const [u, o] = await Promise.all([
+      const [u, o, st] = await Promise.all([
         api.request('/api/monitor/users', { admin: true }),
         api.request('/api/monitor/overview', { admin: true }),
+        api.request('/api/monitor/settings', { admin: true }),
       ]);
       this._allUsers = u.users || [];
       const s = o.stats || {};
@@ -114,6 +120,7 @@ Page({
           online: s.online || 0,
         },
       });
+      this.applySettings(st.settings || st);
       this.refreshView();
     } catch (e) {
       if (e.status === 401) {
@@ -224,6 +231,78 @@ Page({
           } else {
             wx.showToast({ title: err.message || '重置失败', icon: 'none' });
           }
+        }
+      },
+    });
+  },
+
+  /* ---------------- AI 配置 ---------------- */
+
+  applySettings(settings) {
+    const s = settings || {};
+    const ai = {
+      configured: !!s.configured,
+      apiKeyMasked: s.apiKeyMasked || '',
+      baseUrl: s.baseUrl || 'https://api.deepseek.com',
+      model: s.model || 'deepseek-chat',
+    };
+    this.setData({ ai, aiKey: '', aiBaseUrl: ai.baseUrl, aiModel: ai.model });
+  },
+
+  onAiKey(e) {
+    this.setData({ aiKey: e.detail.value });
+  },
+
+  onAiBaseUrl(e) {
+    this.setData({ aiBaseUrl: e.detail.value });
+  },
+
+  onAiModel(e) {
+    this.setData({ aiModel: e.detail.value });
+  },
+
+  async saveAi() {
+    if (this.data.aiSaving) return;
+    const baseUrl = String(this.data.aiBaseUrl || '').trim().replace(/\/+$/, '');
+    const model = String(this.data.aiModel || '').trim();
+    if (!/^https?:\/\/[^\s/]+/i.test(baseUrl)) {
+      return wx.showToast({ title: 'Base URL 需要以 http:// 或 https:// 开头', icon: 'none' });
+    }
+    if (!model) return wx.showToast({ title: '请填写模型名称', icon: 'none' });
+    const payload = { baseUrl, model };
+    const key = String(this.data.aiKey || '').trim();
+    if (key) payload.apiKey = key;
+    this.setData({ aiSaving: true });
+    try {
+      const d = await api.request('/api/monitor/settings', { method: 'POST', admin: true, data: payload });
+      this.applySettings(d.settings || d);
+      wx.showToast({ title: 'AI 配置已保存', icon: 'none' });
+    } catch (e) {
+      if (e.status === 401) this.setData({ authed: false });
+      else wx.showToast({ title: e.message || '保存失败', icon: 'none' });
+    } finally {
+      this.setData({ aiSaving: false });
+    }
+  },
+
+  clearAiKey() {
+    wx.showModal({
+      title: '清除 API Key',
+      content: '清除后 AI 会回退到本地模板，确定吗？',
+      confirmColor: '#c94f3d',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          const d = await api.request('/api/monitor/settings', {
+            method: 'POST',
+            admin: true,
+            data: { clearKey: true },
+          });
+          this.applySettings(d.settings || d);
+          wx.showToast({ title: 'API Key 已清除', icon: 'none' });
+        } catch (e) {
+          if (e.status === 401) this.setData({ authed: false });
+          else wx.showToast({ title: e.message || '清除失败', icon: 'none' });
         }
       },
     });

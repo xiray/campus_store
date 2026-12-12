@@ -66,7 +66,7 @@
 - **同学主页**：在售闲置、卖出/买到/评价统计、全部交易评价。
 - **收藏 / 通知 / 私信 / 信誉排行榜 / 使用指南**。
 - **语音消息**：聊天页长按输入框（或输入框左下角的话筒按钮）录音，松开发送语音，上滑取消；点语音气泡播放，再点停止。用小程序原生录音，不需要任何插件。
-- **管理后台**：我的 → 管理后台，输入管理员口令（默认 `sasu123456`，即服务端 `MONITOR_PASSWORD`）后，可查看全部账号的明文密码、搜索账号、一键显示/复制密码、重置密码（重置后该账号登录态失效），并查看账号/商品/待处理/订单/在线概览。管理员口令只用于这一页，和普通账号登录无关；登录态是单独的 `mp_admin_token`（`x-monitor-token` 头，12 小时有效）。
+- **管理后台**：我的 → 管理后台，输入管理员口令（默认 `sasu123456`，即服务端 `MONITOR_PASSWORD`）后，可查看全部账号的明文密码、搜索账号、一键显示/复制密码、重置密码（重置后该账号登录态失效），查看账号/商品/待处理/订单/在线概览，并在「AI 配置」里修改 API Key、Base URL 和模型（保存后立即生效）。管理员口令只用于这一页，和普通账号登录无关；登录态是单独的 `mp_admin_token`（`x-monitor-token` 头，12 小时有效）。
 - **外观**：原网页版同一套米色纸感 + 墨绿强调色设计，支持深色模式（我的 → 深色模式），所有页面同步。
 - **登录态**：小程序不自动携带 Cookie，改为 `x-session-token` 头；`保持登录` 对应 30 天 token 有效期。
 - **动态 UI**：按钮按下 92% 弹簧回弹；深色模式从点击位置液态扩散换肤；商品卡片按住时光晕跟随手指并轻微浮起；申请/审批/下架/发布使用滑动确认；提交申请后缩略图飞向「我的申请」。
@@ -107,7 +107,7 @@ miniprogram/
    ├─ guide/                        # 使用指南
    ├─ edit/                         # 编辑已上架闲置
    ├─ user/                         # 同学主页（在售 + 交易评价）
-   └─ admin/                        # 管理后台（账号密码、重置、概览）
+   └─ admin/                        # 管理后台（账号密码、重置、概览、AI 配置）
 ```
 
 ## 与服务端的接口约定
@@ -119,18 +119,19 @@ miniprogram/
 - 退出登录：同样支持上述三种令牌来源。
 - 图片：小程序把压缩后的图片读成 base64 data URL，走原有 `POST /api/upload`；服务端按真实图片类型保存为 png/jpg/webp。
 - AI：沿用 `POST /api/ai/describe`，返回 `title` / `price` / `description` 三项；未配置 Key 时返回简短的模板信息。
+- AI 配置：管理后台用 `GET/POST /api/monitor/settings` 读取/更新，POST 接受 `{ apiKey, baseUrl, model }`，`{ clearKey: true }` 清除 Key；Base URL 必须以 `http://` 或 `https://` 开头。
 - 售前咨询：`GET/POST /api/chat/item/:itemId`，按「商品 + 买家」形成会话；卖家查看时需带 `?peer=<buyerId>`。
 - 订单：`POST /api/orders/:id/confirm` 确认面交完成，`POST /api/orders/:id/cancel` 取消并把库存加回；只有 `completed` 订单能评分（`POST /api/orders/:id/rate`）。
 - 语音消息：`POST /api/chat/:orderId` 或 `POST /api/chat/item/:itemId` 额外接受 `{ audio: "data:audio/mpeg;base64,...", duration }`，服务端存到 `data/uploads/` 并返回 `audio` / `duration` 字段（`GET` 时一起下发）。
 - 申请撤回：`POST /api/applications/:id/withdraw`。
 - 编辑商品：`PUT /api/items/:id`（服务端同时接受 `PATCH`，卖家本人），支持改价、补货、换图、改描述。
 - 同学主页：`GET /api/users/:id`，返回在售商品、卖出/买到统计和交易评价。
-- 管理后台：`POST /api/monitor/login` 带 `x-client: miniprogram` 时响应额外返回 `monitorToken`；之后用 `x-monitor-token` 头访问 `GET /api/monitor/users`、`GET /api/monitor/overview`、`POST /api/monitor/users/:id/password`，退出用 `POST /api/monitor/logout`。网页版后台仍用 `mnt` Cookie，两种方式共用同一套管理员会话。
+- 管理后台：`POST /api/monitor/login` 带 `x-client: miniprogram` 时响应额外返回 `monitorToken`；之后用 `x-monitor-token` 头访问 `GET /api/monitor/users`、`GET /api/monitor/overview`、`GET/POST /api/monitor/settings`、`POST /api/monitor/users/:id/password`，退出用 `POST /api/monitor/logout`。网页版后台仍用 `mnt` Cookie，两种方式共用同一套管理员会话。
 
 ## 已知限制
 
 - **网页版已移除**：主站和 9 屏介绍页都不在工作区里；小程序里的「使用指南」页承载流程和 FAQ。管理后台既可以在小程序里打开（我的 → 管理后台），服务端也保留了网页版 `/admin`。
-- **DeepSeek Key 没有可视化入口**：需要 AI 自动填写商品信息时，直接编辑服务端 `data/db.json` 的 `settings`（先停服务、改完重启），详见根目录 README。
+- **AI 配置入口**：在「我的 → 管理后台 → AI 配置」或网页 `/admin` 里修改 API Key、Base URL 和模型，保存后立即生效；也可以停掉服务后手动编辑 `data/db.json` 的 `settings`。
 - 没有做支付、担保交易、图片 OCR 等；仍是校园演示项目。
 - 真机访问 HTTP 局域网服务受微信域名校验限制，见上方「真机调试」。
 - 小程序没有 Cookie，退出/换服务器后需要重新登录（token 存在 `wx.setStorageSync('mp_token')`）。
