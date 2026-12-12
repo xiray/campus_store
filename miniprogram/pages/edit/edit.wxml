@@ -71,17 +71,12 @@
             <view class="label">新旧程度</view>
             <view class="condition-row">
               <view class="condition-slider-wrap">
-                <slider
-                  class="condition-slider"
-                  min="5"
-                  max="10"
-                  step="1"
+                <range-bar
                   value="{{condition}}"
-                  activeColor="{{isDark ? '#3ecf8e' : '#188a5a'}}"
-                  backgroundColor="{{isDark ? '#2a342f' : '#e4ded2'}}"
-                  block-size="26"
+                  active-color="{{isDark ? '#3ecf8e' : '#188a5a'}}"
+                  track-color="{{isDark ? '#2a342f' : '#e4ded2'}}"
                   block-color="{{isDark ? '#e9eeeb' : '#ffffff'}}"
-                  bindchange="onCondition"
+                  bind:change="onCondition"
                 />
               </view>
               <view class="condition-value">

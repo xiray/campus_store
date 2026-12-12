@@ -448,6 +448,61 @@
     color: var(--text-3);
   }
 
+  /* ---------- 清除数据 ---------- */
+  .card.danger-card { border-color: rgba(201, 79, 61, .3); }
+  .danger-body { padding: 16px 18px 18px; }
+  .danger-lead { margin: 0 0 14px; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
+  .check-row {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface-2);
+    cursor: pointer;
+    transition: border-color .16s, background .16s;
+  }
+  .check-row:hover { border-color: var(--line-strong); }
+  .check-row.on { border-color: rgba(201, 79, 61, .55); background: var(--danger-soft); }
+  .check-row input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .check-box {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    color: #fff;
+    transition: background .16s, border-color .16s;
+  }
+  .check-box svg { width: 11px; height: 11px; opacity: 0; }
+  .check-row.on .check-box { border-color: var(--danger); background: var(--danger); }
+  .check-row.on .check-box svg { opacity: 1; }
+  .check-main { display: grid; gap: 3px; min-width: 0; }
+  .check-main b { font-size: 13px; }
+  .check-main em { font-style: normal; font-size: 11.5px; line-height: 1.55; color: var(--text-3); }
+  .danger-foot { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .danger-tip { flex: 1; font-size: 11.5px; line-height: 1.5; color: var(--text-3); }
+  .clear-list { display: grid; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .clear-list li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: var(--surface-2);
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .clear-list li b { font-family: var(--mono); font-size: 13px; color: var(--danger); }
+
   /* ---------- 弹窗 / 提示 ---------- */
   .modal-mask {
     position: fixed;
@@ -639,6 +694,37 @@
       </div>
       <div class="logs" id="logList"></div>
     </section>
+
+    <section class="card danger-card" id="clearCard">
+      <div class="card-head">
+        <div class="card-title">清除数据 <span class="count">不可恢复</span></div>
+        <div class="spacer"></div>
+        <span class="badge">演示 / 测试用</span>
+      </div>
+      <div class="danger-body">
+        <p class="danger-lead">商品和用户可单独清除，也可一起清除。清除后无法恢复；API 配置、分类和访问统计不受影响。</p>
+        <label class="check-row on" id="rowItems">
+          <input type="checkbox" id="clearItems" checked>
+          <span class="check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="check-main">
+            <b>商品</b>
+            <em id="clearItemsDesc">全部商品及它们的申请、订单、私信、收藏和相关通知</em>
+          </span>
+        </label>
+        <label class="check-row" id="rowUsers">
+          <input type="checkbox" id="clearUsers">
+          <span class="check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="check-main">
+            <b>用户</b>
+            <em id="clearUsersDesc">全部账号，连带名下商品、关联数据和登录态</em>
+          </span>
+        </label>
+        <div class="danger-foot">
+          <span class="danger-tip" id="clearTip">未选择任何数据</span>
+          <button class="btn danger small" type="button" id="clearOpen" disabled>清除选中数据</button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>拾集 · 校园二手集市 · 管理后台 · <span id="year"></span></footer>
@@ -658,6 +744,24 @@
     <div class="row">
       <button class="btn ghost" type="button" id="resetCancel">取消</button>
       <button class="btn danger" type="submit" id="resetConfirm">确认重置</button>
+    </div>
+  </form>
+</div>
+
+<!-- 清除数据 -->
+<div class="modal-mask" id="clearMask">
+  <form class="modal" id="clearForm">
+    <h2>清除数据</h2>
+    <p class="sub" id="clearSub">以下数据将被永久删除，无法恢复。</p>
+    <ul class="clear-list" id="clearList"></ul>
+    <label class="field" style="margin-bottom:4px">
+      <span>输入「清除」确认</span>
+      <input class="input" id="clearPhrase" type="text" autocomplete="off" spellcheck="false" placeholder="清除">
+    </label>
+    <p class="form-error" id="clearError"></p>
+    <div class="row">
+      <button class="btn ghost" type="button" id="clearCancel">取消</button>
+      <button class="btn danger" type="submit" id="clearConfirm" disabled>确认清除</button>
     </div>
   </form>
 </div>
@@ -694,6 +798,21 @@
   const aiError = $('#aiError');
   const aiClear = $('#aiClear');
   const aiSave = $('#aiSave');
+  const clearItems = $('#clearItems');
+  const clearUsers = $('#clearUsers');
+  const rowItems = $('#rowItems');
+  const rowUsers = $('#rowUsers');
+  const clearItemsDesc = $('#clearItemsDesc');
+  const clearUsersDesc = $('#clearUsersDesc');
+  const clearTip = $('#clearTip');
+  const clearOpen = $('#clearOpen');
+  const clearMask = $('#clearMask');
+  const clearForm = $('#clearForm');
+  const clearList = $('#clearList');
+  const clearSub = $('#clearSub');
+  const clearPhrase = $('#clearPhrase');
+  const clearConfirm = $('#clearConfirm');
+  const clearError = $('#clearError');
 
   const state = {
     users: [],
@@ -777,6 +896,7 @@
       renderSettings();
       renderUsers();
       renderLogs();
+      renderClearCard();
       setServerChip(true, 'API 正常');
       $('#totalUsers').textContent = users.total != null ? users.total : state.users.length;
     } catch (err) {
@@ -866,6 +986,124 @@
   function findUser(id) {
     return state.users.find((u) => u.id === id);
   }
+
+  /* ---------- 清除数据 ---------- */
+  function clearCounts() {
+    const s = (state.overview && state.overview.stats) || {};
+    return {
+      items: s.itemsTotal || 0,
+      users: s.users || 0,
+      applications: s.applications || 0,
+      orders: s.orders || 0,
+      messages: s.messages || 0,
+      favorites: s.favorites || 0,
+      notifications: s.notifications || 0,
+      sessions: s.sessions || 0,
+    };
+  }
+
+  /** 勾选框说明、按钮可用状态跟着数据量走 */
+  function renderClearCard() {
+    const c = clearCounts();
+    clearItemsDesc.textContent = c.items
+      ? '全部 ' + c.items + ' 件商品，及它们的申请、订单、私信、收藏和相关通知'
+      : '当前没有商品';
+    clearUsersDesc.textContent = c.users
+      ? '全部 ' + c.users + ' 个账号，连带名下商品、关联数据和登录态'
+      : '当前没有账号';
+    rowItems.classList.toggle('on', clearItems.checked);
+    rowUsers.classList.toggle('on', clearUsers.checked);
+    const parts = [];
+    if (clearItems.checked) parts.push('商品 ' + c.items + ' 件');
+    if (clearUsers.checked) parts.push('账号 ' + c.users + ' 个');
+    clearOpen.disabled = !parts.length;
+    clearTip.textContent = parts.length ? '将清除：' + parts.join('、') + '，不可恢复' : '未选择任何数据';
+  }
+
+  function openClearModal() {
+    const c = clearCounts();
+    const wantUsers = clearUsers.checked;
+    const wantItems = clearItems.checked || wantUsers;
+    const rows = [];
+    if (wantItems) {
+      rows.push(['商品', c.items]);
+      if (c.applications) rows.push(['购买申请', c.applications]);
+      if (c.orders) rows.push(['订单', c.orders]);
+      if (c.messages) rows.push(['私信', c.messages]);
+      if (c.favorites) rows.push(['收藏', c.favorites]);
+    }
+    if (wantUsers) {
+      rows.push(['账号', c.users]);
+      if (c.notifications) rows.push(['通知', c.notifications]);
+      if (c.sessions) rows.push(['登录会话', c.sessions]);
+    }
+    clearList.innerHTML = rows.length
+      ? rows.map((r) => '<li><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></li>').join('')
+      : '<li><span>没有需要清除的数据</span><b>0</b></li>';
+    clearSub.textContent = wantUsers
+      ? '账号会连同其名下商品和全部关联数据一起删除，这些用户会被强制退出登录。'
+      : '只清除商品，账号保留；这些商品的申请、订单、私信和收藏会一起删除。';
+    clearPhrase.value = '';
+    clearConfirm.disabled = true;
+    clearConfirm.textContent = '确认清除';
+    clearError.classList.remove('show');
+    clearError.textContent = '';
+    clearMask.classList.add('show');
+    clearPhrase.focus();
+  }
+
+  [clearItems, clearUsers].forEach((el) => el.addEventListener('change', renderClearCard));
+
+  clearOpen.addEventListener('click', openClearModal);
+  $('#clearCancel').addEventListener('click', () => clearMask.classList.remove('show'));
+  clearMask.addEventListener('click', (e) => {
+    if (e.target === clearMask) clearMask.classList.remove('show');
+  });
+  clearPhrase.addEventListener('input', () => {
+    clearConfirm.disabled = clearPhrase.value.trim() !== '清除';
+  });
+
+  clearForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearError.classList.remove('show');
+    if (clearPhrase.value.trim() !== '清除') {
+      clearError.textContent = '请输入「清除」两个字确认';
+      clearError.classList.add('show');
+      return;
+    }
+    if (!clearItems.checked && !clearUsers.checked) {
+      clearError.textContent = '请至少选择一项要清除的数据';
+      clearError.classList.add('show');
+      return;
+    }
+    clearConfirm.disabled = true;
+    clearConfirm.textContent = '清除中…';
+    try {
+      const data = await request('/api/monitor/clear-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: clearItems.checked,
+          users: clearUsers.checked,
+          confirm: clearPhrase.value.trim(),
+        }),
+      });
+      clearMask.classList.remove('show');
+      const c = data.cleared || {};
+      const bits = [];
+      if (c.items) bits.push('商品 ' + c.items + ' 件');
+      if (c.users) bits.push('账号 ' + c.users + ' 个');
+      toast(bits.length ? '已清除：' + bits.join('、') : '已清除');
+      state.revealed.clear();
+      await loadAll();
+    } catch (err) {
+      clearError.textContent = err.message;
+      clearError.classList.add('show');
+    } finally {
+      clearConfirm.textContent = '确认清除';
+      clearConfirm.disabled = clearPhrase.value.trim() !== '清除';
+    }
+  });
 
   async function copyText(text) {
     try {
@@ -980,7 +1218,9 @@
     if (e.target === modalMask) modalMask.classList.remove('show');
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') modalMask.classList.remove('show');
+    if (e.key !== 'Escape') return;
+    modalMask.classList.remove('show');
+    clearMask.classList.remove('show');
   });
 
   resetForm.addEventListener('submit', async (e) => {

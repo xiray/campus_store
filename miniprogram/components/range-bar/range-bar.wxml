@@ -1,0 +1,14 @@
+<view
+  class="rb {{dragging ? 'is-dragging' : ''}} {{disabled ? 'is-disabled' : ''}}"
+  bindtouchstart="onStart"
+  catchtouchmove="onMove"
+  bindtouchend="onEnd"
+  bindtouchcancel="onEnd"
+>
+  <view class="rb-track" style="background:{{trackColor}}">
+    <view class="rb-fill" style="width:{{pct}}%;background:{{activeColor}}"></view>
+  </view>
+  <view class="rb-knob" style="left:{{pct}}%;background:{{blockColor}}">
+    <view wx:if="{{dragging}}" class="rb-knob-ring" style="border-color:{{activeColor}}"></view>
+  </view>
+</view>

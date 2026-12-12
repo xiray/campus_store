@@ -72,17 +72,12 @@
             <view class="label">新旧程度 <text class="hint">拖动滑杆，5 ~ 10</text></view>
             <view class="condition-row">
               <view class="condition-slider-wrap">
-                <slider
-                  class="condition-slider"
-                  min="5"
-                  max="10"
-                  step="1"
+                <range-bar
                   value="{{condition}}"
-                  activeColor="{{isDark ? '#3ecf8e' : '#188a5a'}}"
-                  backgroundColor="{{isDark ? '#2a342f' : '#e4ded2'}}"
-                  block-size="26"
+                  active-color="{{isDark ? '#3ecf8e' : '#188a5a'}}"
+                  track-color="{{isDark ? '#2a342f' : '#e4ded2'}}"
                   block-color="{{isDark ? '#e9eeeb' : '#ffffff'}}"
-                  bindchange="onCondition"
+                  bind:change="onCondition"
                 />
               </view>
               <view class="condition-value">
@@ -102,7 +97,7 @@
           </view>
 
           <view class="field">
-            <view class="label">商品类别</view>
+            <view class="label">商品类别 <text class="hint">AI 会按图片自动选，可改</text></view>
             <view class="chip-row-wrap">
               <view
                 wx:for="{{categories}}"

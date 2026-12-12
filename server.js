@@ -987,9 +987,14 @@ async function api(req, res, url) {
       stats: {
         users: db().users.length,
         items: db().items.filter((i) => i.status === 'active').length,
+        itemsTotal: db().items.length,
         pending: db().applications.filter((a) => a.status === 'pending').length,
+        applications: db().applications.length,
         orders: db().orders.length,
         messages: db().messages.length,
+        favorites: db().favorites.length,
+        notifications: db().notifications.length,
+        sessions: Object.keys(db().sessions).length,
         visits: db().stats.visits || 0,
         online: sessions.filter((s) => s.online).length,
         aiCalls: db().stats.aiCalls || 0,
@@ -1060,6 +1065,78 @@ async function api(req, res, url) {
     store.save();
     pushLog('settings', 'monitor', `重置了 ${user.realName}（@${user.username}）的密码`);
     return json(res, 200, { ok: true, id: user.id, password });
+  }
+
+  /* ---------- 危险操作：清除数据（商品 / 用户，可单独或一起） ---------- */
+  if (p === '/api/monitor/clear-data' && method === 'POST') {
+    requireMonitor(req);
+    const body = await readJSON(req);
+    const wantItems = !!body.items;
+    const wantUsers = !!body.users;
+    if (!wantItems && !wantUsers) throw new HttpError(400, '至少选择一项要清除的数据');
+    if (String(body.confirm || '').trim() !== '清除') throw new HttpError(400, '请输入「清除」两个字确认');
+
+    const before = {
+      users: db().users.length,
+      items: db().items.length,
+      applications: db().applications.length,
+      orders: db().orders.length,
+      messages: db().messages.length,
+      notifications: db().notifications.length,
+      favorites: db().favorites.length,
+      sessions: Object.keys(db().sessions).length,
+    };
+
+    if (wantUsers) {
+      // 清账号会连带清掉这些账号名下的商品、申请、订单、私信、收藏、通知和登录态
+      db().users = [];
+      db().items = [];
+      db().applications = [];
+      db().orders = [];
+      db().messages = [];
+      db().favorites = [];
+      db().notifications = [];
+      db().sessions = {};
+    } else {
+      // 只清商品：申请 / 订单 / 私信 / 收藏都是围绕商品产生的，一起清掉；
+      // 没有指向商品或订单的系统通知保留
+      db().items = [];
+      db().applications = [];
+      db().orders = [];
+      db().messages = [];
+      db().favorites = [];
+      db().notifications = db().notifications.filter((n) => !n.itemId && !n.orderId);
+    }
+    store.save();
+
+    // 数据清完后，把这些记录引用的图片 / 语音也删掉，避免 uploads 目录越攒越大。
+    // 留 60s 宽限：刚上传、还没写进 db 的文件不动。
+    const files = sweepOrphans(60 * 1000);
+
+    const parts = [];
+    if (wantItems) parts.push(`商品 ${before.items} 件`);
+    if (wantUsers) parts.push(`账号 ${before.users} 个`);
+    pushLog(
+      'danger',
+      'monitor',
+      `清除了${parts.join('、')}及其关联数据（申请 ${before.applications} 条、订单 ${before.orders} 单、私信 ${before.messages} 条）`
+    );
+
+    const wiped = wantItems || wantUsers;
+    return json(res, 200, {
+      ok: true,
+      cleared: {
+        items: wiped ? before.items : 0,
+        users: wantUsers ? before.users : 0,
+        applications: wiped ? before.applications : 0,
+        orders: wiped ? before.orders : 0,
+        messages: wiped ? before.messages : 0,
+        favorites: wiped ? before.favorites : 0,
+        notifications: wantUsers ? before.notifications : 0,
+        sessions: wantUsers ? before.sessions : 0,
+      },
+      files,
+    });
   }
 
   if (p === '/api/monitor/settings' && method === 'GET') {

@@ -134,7 +134,7 @@ Page({
     if (this.data.aiBusy) return;
     const first = this.data.images[0];
     if (!first) return wx.showToast({ title: '先上传一张商品图片', icon: 'none' });
-    this.setData({ aiBusy: true, aiState: '正在看图片，生成名称、价格和描述…' });
+    this.setData({ aiBusy: true, aiState: '正在看图片，生成名称、价格、分类和描述…' });
     try {
       const image = await api.imageToDataUrl(first.path);
       const r = await api.post('/api/ai/describe', {
@@ -156,9 +156,11 @@ Page({
       if ((overwrite || !hasTitle) && r.title) patch.title = r.title;
       if ((overwrite || !hasPrice) && r.price != null) patch.price = String(r.price);
       if ((overwrite || !hasDesc) && r.description) patch.description = r.description;
+      // AI 也会挑一个分类，选中的分类会同步高亮；后面手动点分类可以再改
+      if (r.category && this.data.categories.indexOf(r.category) >= 0) patch.category = r.category;
       this.setData(patch);
 
-      let state = '已生成名称、价格和描述，可以直接修改';
+      let state = '已生成名称、价格、描述和分类，可以直接修改';
       if (!r.ok) {
         if (r.reason === 'unconfigured') state = 'AI 未配置，已用模板生成，可自行修改';
         else if (r.reason === 'unclear') state = '图片不太清晰，已用模板生成，可自行修改';

@@ -49,6 +49,7 @@
   },
   "usingComponents": {
     "item-card": "/components/item-card/item-card",
+    "range-bar": "/components/range-bar/range-bar",
     "slide-confirm": "/components/slide-confirm/slide-confirm",
     "empty-state": "/components/empty-state/empty-state"
   },

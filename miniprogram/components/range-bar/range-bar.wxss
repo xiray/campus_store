@@ -1,0 +1,55 @@
+:host { display: block; }
+
+/* 自绘滑杆：内置 <slider> 在部分环境（开发者工具首帧、页面 transform 动画）拖不动，
+   这里用 view + touch 事件自己算位置，页面滚动和滑块选中互不抢手势。 */
+.rb {
+  position: relative;
+  height: 44rpx;
+  margin: 0 22rpx;
+  touch-action: none;
+}
+.rb-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 8rpx;
+  transform: translateY(-50%);
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+.rb-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 999rpx;
+}
+.rb-knob {
+  position: absolute;
+  top: 50%;
+  width: 44rpx;
+  height: 44rpx;
+  margin-left: -22rpx;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  box-shadow: 0 2rpx 10rpx rgba(28, 35, 32, 0.22);
+  transition: box-shadow 0.15s ease;
+}
+.rb-knob-ring {
+  position: absolute;
+  left: -10rpx;
+  top: -10rpx;
+  right: -10rpx;
+  bottom: -10rpx;
+  border: 2rpx solid;
+  border-radius: 50%;
+  opacity: 0.28;
+}
+.rb.is-dragging .rb-knob {
+  box-shadow: 0 6rpx 18rpx rgba(28, 35, 32, 0.28);
+}
+.rb.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}

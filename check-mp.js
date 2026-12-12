@@ -19,6 +19,27 @@ function walk(dir, ext, out) {
 }
 
 const wxmls = walk(ROOT, '.wxml', []);
+
+// 组件标签从 app.json / 页面 json 的 usingComponents 里取，新增组件不用改这里
+const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+const customTags = new Set(Object.keys(app.usingComponents || {}));
+for (const page of app.pages) {
+  const jf = path.join(ROOT, page + '.json');
+  if (!fs.existsSync(jf)) continue;
+  try {
+    const conf = JSON.parse(fs.readFileSync(jf, 'utf8'));
+    Object.keys(conf.usingComponents || {}).forEach((name) => customTags.add(name));
+  } catch (e) {
+    fail(path.relative(ROOT, jf) + ' -> JSON 解析失败');
+  }
+}
+const BUILTIN_TAGS = [
+  'view', 'text', 'image', 'swiper', 'swiper-item', 'scroll-view', 'block', 'input', 'textarea',
+  'button', 'switch', 'slider', 'navigator', 'icon', 'rich-text', 'label', 'checkbox', 'radio',
+  'picker', 'picker-view', 'picker-view-column', 'form', 'progress', 'checkbox-group', 'radio-group',
+  'video', 'audio', 'canvas', 'map', 'cover-view', 'cover-image', 'web-view', 'movable-area',
+  'movable-view', 'open-data', 'ad', 'camera', 'live-player', 'live-pusher', 'official-account',
+];
 for (const file of wxmls) {
   const src = fs.readFileSync(file, 'utf8');
   const jsFile = file.replace(/\.wxml$/, '.js');
@@ -58,15 +79,15 @@ for (const file of wxmls) {
   const tagRe2 = /<([a-zA-Z][\w-]*)/g;
   while ((m = tagRe2.exec(src))) tagNames.add(m[1]);
   for (const t of tagNames) {
-    if (banned.includes(t)) fail(rel + ' -> 小程序不支持标签 <' + t + '>');
-    if (!['view', 'text', 'image', 'swiper', 'swiper-item', 'scroll-view', 'block', 'input', 'textarea', 'button', 'switch', 'slider', 'navigator', 'item-card', 'slide-confirm', 'empty-state', 'icon', 'rich-text'].includes(t)) {
+    if (banned.includes(t)) {
+      fail(rel + ' -> 小程序不支持标签 <' + t + '>');
+    } else if (!BUILTIN_TAGS.includes(t) && !customTags.has(t)) {
       fail(rel + ' -> 未知标签 <' + t + '>');
     }
   }
 }
 
 // 页面文件完整性 + 组件路径
-const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
 for (const page of app.pages) {
   for (const ext of ['.js', '.json', '.wxml']) {
     const f = path.join(ROOT, page + ext);
