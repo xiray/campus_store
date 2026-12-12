@@ -120,22 +120,25 @@
   padding: 0 28rpx;
   font-size: 26rpx;
 }
+/* 四个数据块：一行横排、等分、整体收小（原来 50% 两列，rpx 亚像素取整会差一点点
+   导致每个块独占一行，撑出四行高度） */
 .hero-stats {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 14rpx;
-  margin-top: 30rpx;
+  flex-wrap: nowrap;
+  gap: 10rpx;
+  margin-top: 26rpx;
 }
 .stat-tile {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2rpx;
-  width: calc(50% - 7rpx);
   box-sizing: border-box;
-  padding: 18rpx 20rpx;
+  padding: 14rpx 16rpx;
   border: 1rpx solid var(--line-soft);
-  border-radius: 22rpx;
+  border-radius: 18rpx;
   background: var(--surface-2);
 }
 .stat-tile.accent {
@@ -144,7 +147,7 @@
 }
 .stat-num {
   font-family: var(--mono);
-  font-size: 40rpx;
+  font-size: 34rpx;
   font-weight: 700;
   line-height: 1.1;
 }
@@ -152,8 +155,13 @@
   color: var(--accent-ink);
 }
 .stat-label {
-  font-size: 21rpx;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 19rpx;
+  line-height: 1.3;
   color: var(--text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .stat-tile.accent .stat-label {
   color: var(--accent-ink);
