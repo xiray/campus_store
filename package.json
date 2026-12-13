@@ -9,7 +9,8 @@
     "dev": "node --watch server.js",
     "seed": "node seed.js",
     "lan-ip": "node scripts/lan-ip.js",
-    "check:mp": "node check-mp.js"
+    "check:mp": "node check-mp.js",
+    "test:e2e": "node scripts/e2e.js"
   },
   "engines": {
     "node": ">=18"
