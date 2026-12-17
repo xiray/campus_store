@@ -10,6 +10,7 @@ Component({
     fav: false,
     coverFailed: false,
     localCover: '',
+    useOriginalCover: false,
     pressing: false,
     glow: { show: false, x: 0, y: 0 },
   },
@@ -17,7 +18,7 @@ Component({
     item(item) {
       if (!item) return;
       this._localizing = false;
-      this.setData({ fav: !!item.favOn, coverFailed: false, localCover: '' });
+      this.setData({ fav: !!item.favOn, coverFailed: false, localCover: '', useOriginalCover: false });
     },
   },
   methods: {
@@ -46,16 +47,22 @@ Component({
     },
     onImgError() {
       const item = this.data.item || {};
+      // 缩略图加载失败先回退到原图（老图没有缩略图时两者相同）
+      if (!this.data.useOriginalCover && item.coverFull && item.coverFull !== item.cover) {
+        this.setData({ useOriginalCover: true, localCover: '' });
+        return;
+      }
+      const current = this.data.useOriginalCover && item.coverFull ? item.coverFull : item.cover;
       // 真机上新版基础库不加载 http:// 图片，先试着下载成本地临时文件再显示
-      if (this._localizing || !image.isHttp(item.cover)) {
+      if (this._localizing || !image.isHttp(current)) {
         this.setData({ coverFailed: true });
         return;
       }
       this._localizing = true;
       image
-        .localize(item.cover)
+        .localize(current)
         .then((path) => {
-          if (path && path !== item.cover) this.setData({ localCover: path, coverFailed: false });
+          if (path && path !== current) this.setData({ localCover: path, coverFailed: false });
           else this.setData({ coverFailed: true });
         })
         .catch(() => this.setData({ coverFailed: true }));

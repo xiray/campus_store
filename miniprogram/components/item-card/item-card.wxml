@@ -10,9 +10,9 @@
 >
   <view class="icard-media">
     <image
-      wx:if="{{(localCover || item.cover) && !coverFailed}}"
+      wx:if="{{(localCover || (useOriginalCover ? item.coverFull : item.cover)) && !coverFailed}}"
       class="icard-img"
-      src="{{localCover || item.cover}}"
+      src="{{localCover || (useOriginalCover ? item.coverFull : item.cover)}}"
       mode="aspectFill"
       lazy-load
       binderror="onImgError"

@@ -64,7 +64,9 @@ function decorateItem(item) {
   const seller = item.seller || {};
   const images = item.images || [];
   return Object.assign({}, item, {
-    cover: config.resolveImage(images[0] || ''),
+    // 卡片/列表用缩略图，详情页大图仍用 images 里的原图
+    cover: config.resolveImage(item.coverThumb || images[0] || ''),
+    coverFull: config.resolveImage(images[0] || ''),
     images: images.map((p) => config.resolveImage(p)),
     priceText: money(item.price),
     totalText: money((Number(item.price) || 0) * (Number(item.qty) || 1)),

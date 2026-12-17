@@ -8,7 +8,7 @@ function decorateApp(a) {
   const item = a.item || {};
   const seller = a.seller || {};
   return Object.assign({}, a, {
-    cover: config.resolveImage((item.images || [])[0] || ''),
+    cover: config.resolveImage(item.coverThumb || (item.images || [])[0] || ''),
     itemTitle: item.title || '商品',
     sellerName: seller.realName || '同学',
     priceText: fmt.money((Number(item.price) || 0) * (Number(a.qty) || 1)),

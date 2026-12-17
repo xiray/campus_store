@@ -107,6 +107,7 @@
                   <text class="badge {{order.statusClass}}">{{order.statusText}}</text>
                 </view>
                 <view class="app-note">下单 {{order.timeText}}{{order.cancelReason ? ' · 取消原因：' + order.cancelReason : ''}}</view>
+                <view wx:if="{{order.expireText}}" class="app-note doc-note-warn">请在 {{order.expireText}} 前确认面交，超时自动关闭</view>
               </view>
               <view class="app-acts">
                 <view class="btn btn-sm" hover-class="hover" data-order="{{order.id}}" bindtap="openChat">私信</view>

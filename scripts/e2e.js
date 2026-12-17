@@ -30,6 +30,7 @@ if (path.resolve(DATA_DIR) === path.resolve(PROJECT_DATA)) {
 const MONITOR_PASSWORD = 'e2e-monitor-pass';
 const PASS = 'Aa123456';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const THUMB = 'data:image/jpeg;base64,' + Buffer.from('fake-thumb-jpeg-for-e2e').toString('base64');
 
 let BASE = '';
 let server = null;
@@ -194,6 +195,17 @@ async function main() {
     eq(r.status, 200);
     eq(r.data.ok, true);
     eq(r.data.service, 'campus-store');
+    ok(r.data.checks && r.data.checks.db.ok === true, '健康检查应包含 db.ok');
+    ok(r.data.checks && r.data.checks.disk.ok === true, '健康检查应包含 disk.ok');
+    ok(typeof r.data.checks.disk.freeBytes === 'number', '健康检查应返回磁盘余量');
+    eq(r.data.checks.ai.configured, false);
+  });
+
+  await t('GET /api/health/live 存活探针 200', async () => {
+    const r = await get('/api/health/live');
+    eq(r.status, 200);
+    eq(r.data.ok, true);
+    ok(typeof r.data.uptime === 'number', '应返回 uptime');
   });
 
   await t('GET /api/categories 含「全部」和默认分类', async () => {
@@ -338,17 +350,32 @@ async function main() {
     eq(r.status, 400);
   });
 
-  await t('上传 PNG 成功并返回 /uploads 地址', async () => {
-    const r = await post('/api/upload', { body: { image: PNG }, token: users.seller.token });
+  let thumbUrl = '';
+  await t('上传 PNG（带缩略图）成功并返回 /uploads 地址', async () => {
+    const r = await post('/api/upload', { body: { image: PNG, thumb: THUMB }, token: users.seller.token });
     eq(r.status, 200);
     ok(/^\/uploads\/[A-Za-z0-9._-]+\.png$/.test(r.data.url), '地址不对：' + r.data.url);
+    ok(/^\/uploads\/([A-Za-z0-9._-]+)\.thumb\.jpg$/.test(r.data.thumb), '缩略图地址不对：' + r.data.thumb);
+    ok(r.data.thumb.indexOf(r.data.url.replace(/\.png$/, '')) === 0, '缩略图应与原图同名派生');
     imageUrl = r.data.url;
+    thumbUrl = r.data.thumb;
   });
 
   await t('上传后的图片能静态访问且 Content-Type 正确', async () => {
     const r = await get(imageUrl);
     eq(r.status, 200);
     ok((r.headers.get('content-type') || '').includes('image/png'), 'Content-Type 不对');
+  });
+
+  await t('缩略图可静态访问且 Content-Type 为 image/jpeg', async () => {
+    const r = await get(thumbUrl);
+    eq(r.status, 200);
+    ok((r.headers.get('content-type') || '').includes('image/jpeg'), 'Content-Type 不对');
+  });
+
+  await t('非法缩略图 400，且不会留下原图孤儿之外的副作用', async () => {
+    const r = await post('/api/upload', { body: { image: PNG, thumb: 'data:text/plain;base64,aGVsbG8=' }, token: users.seller.token });
+    eq(r.status, 400);
   });
 
   await t('/uploads 目录穿越被拦截', async () => {
@@ -451,6 +478,8 @@ async function main() {
     eq(r.data.summary.items, 3);
     const book = (r.data.catStats || []).find((c) => c.name === '书籍');
     eq(book && book.count, 1);
+    eq(r.data.items[0].coverThumb, thumbUrl, '列表应返回缩略图地址');
+    eq(r.data.page, 1);
   });
 
   await t('集市筛选：分类 / 搜索 / 价格 / 时间 / 排序', async () => {
@@ -1009,6 +1038,53 @@ async function main() {
       status = -1; // 服务端直接断开连接也算拦住
     }
     ok(status === 413 || status === 400 || status === -1, '应拒绝超大请求体，实际：' + status);
+  });
+
+  /* ---------------- 11. 游标分页 ---------------- */
+  group('11. 游标分页');
+
+  await t('游标翻页：不重复、不遗漏，排序保持稳定', async () => {
+    const cu = await register('cursor', { realName: '游标测试卖家', username: 'e2e_cursor', className: '测试 2301' });
+    const prices = [10, 20, 20, 5, 40, 15];
+    for (let i = 0; i < prices.length; i += 1) {
+      const r = await post('/api/items', {
+        body: {
+          title: '游标测试商品 ' + i, description: '用于游标分页测试', condition: 9, qty: 1,
+          price: prices[i], category: '其他', images: [imageUrl],
+        },
+        token: cu.token,
+      });
+      eq(r.status, 201);
+    }
+    const all = await get('/api/feed?sort=price-asc&size=30');
+    ok(all.data.total >= 6, '应有至少 6 件在架商品');
+    const walked = [];
+    let cursor = '';
+    let guard = 0;
+    let prev = null;
+    do {
+      const r = await get('/api/feed?sort=price-asc&size=4' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+      eq(r.status, 200);
+      ok(r.data.items.length > 0 && r.data.items.length <= 4, '每页数量不对');
+      r.data.items.forEach((it) => {
+        if (prev != null) ok(it.price >= prev, '价格应非递减：' + prev + ' -> ' + it.price);
+        prev = it.price;
+        walked.push(it.id);
+      });
+      cursor = r.data.nextCursor;
+      ok(r.data.hasMore === !!cursor, 'hasMore 与 nextCursor 应一致');
+      guard += 1;
+    } while (cursor && guard < 20);
+    ok(guard >= 2, '应至少翻两页');
+    eq(walked.length, all.data.total, '游标翻页应拿到全部在架商品');
+    eq(new Set(walked).size, walked.length, '游标翻页不应重复');
+    eq(walked.slice().sort(), all.data.items.map((i) => i.id).slice().sort(), '结果集合应与一次取全一致');
+
+    const bad = await get('/api/feed?cursor=not-a-cursor');
+    eq(bad.status, 400);
+    const first = await get('/api/feed?sort=price-asc&size=4');
+    const mismatch = await get('/api/feed?sort=price-desc&size=4&cursor=' + encodeURIComponent(first.data.nextCursor));
+    eq(mismatch.status, 400, '换了排序还用旧游标应 400');
   });
 }
 

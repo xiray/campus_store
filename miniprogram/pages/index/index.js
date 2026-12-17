@@ -24,7 +24,7 @@ Page({
     isDark: false,
     user: null,
     keyword: '',
-    feed: { q: '', category: '全部', sort: 'rep', days: 0, minPrice: '', maxPrice: '', page: 1 },
+    feed: { q: '', category: '全部', sort: 'rep', days: 0, minPrice: '', maxPrice: '', page: 1, cursor: '' },
     categories: [],
     catChips: [],
     sorts: SORTS,
@@ -80,22 +80,25 @@ Page({
     this._loading = true;
     const f = this.data.feed;
     const page = reset ? 1 : (this.data.feed.page || 1) + 1;
+    const cursor = reset ? '' : f.cursor || '';
     this.setData(
       reset
         ? { loading: true, items: [], loadError: '', hasMore: false }
         : { loadingMore: true }
     );
     try {
-      const d = await api.get('/api/feed', {
+      const query = {
         q: f.q,
         category: f.category === '全部' ? '' : f.category,
         sort: f.sort,
         days: f.days || 0,
         minPrice: f.minPrice || '',
         maxPrice: f.maxPrice || '',
-        page,
         size: 12,
-      });
+      };
+      // 新接口用游标翻页：翻页期间有新商品上架也不会重复/漏项；首屏不传游标
+      if (cursor) query.cursor = cursor;
+      const d = await api.get('/api/feed', query);
       const items = await image.localizeItems((d.items || []).map(fmt.decorateItem), ['cover']);
       const counts = {};
       (d.catStats || []).forEach((c) => {
@@ -105,10 +108,16 @@ Page({
         .filter((c) => c !== '全部')
         .map((name) => ({ name, count: counts[name] || 0 }));
       const sum = d.summary || {};
+      // 兜底去重：同一 id 已在列表里就不追加（游标分页正常情况下不会重复）
+      const seen = {};
+      (reset ? [] : this.data.items).forEach((it) => {
+        seen[it.id] = true;
+      });
+      const fresh = items.filter((it) => !seen[it.id]);
       this.setData({
-        items: reset ? items : this.data.items.concat(items),
+        items: reset ? items : this.data.items.concat(fresh),
         total: d.total || 0,
-        hasMore: !!d.hasMore,
+        hasMore: !!d.hasMore && !!d.nextCursor,
         catChips,
         categories: d.categories || [],
         summary: sum,
@@ -119,6 +128,7 @@ Page({
           { value: sum.pending || 0, label: '等待审批' },
         ],
         'feed.page': d.page || page,
+        'feed.cursor': d.nextCursor || '',
         loading: false,
         loadingMore: false,
         loadError: '',
@@ -151,26 +161,26 @@ Page({
 
   onSearchConfirm() {
     const q = (this.data.keyword || '').trim();
-    this.setData({ 'feed.q': q, 'feed.page': 1 });
+    this.setData({ 'feed.q': q, 'feed.page': 1, 'feed.cursor': '' });
     this.loadFeed(true);
   },
 
   onSearchClear() {
-    this.setData({ keyword: '', 'feed.q': '', 'feed.page': 1 });
+    this.setData({ keyword: '', 'feed.q': '', 'feed.page': 1, 'feed.cursor': '' });
     this.loadFeed(true);
   },
 
   onCategory(e) {
     const name = e.currentTarget.dataset.name;
     if (name === this.data.feed.category) return;
-    this.setData({ 'feed.category': name, 'feed.page': 1 });
+    this.setData({ 'feed.category': name, 'feed.page': 1, 'feed.cursor': '' });
     this.loadFeed(true);
   },
 
   onSort(e) {
     const key = e.currentTarget.dataset.key;
     if (key === this.data.feed.sort) return;
-    this.setData({ 'feed.sort': key, 'feed.page': 1 });
+    this.setData({ 'feed.sort': key, 'feed.page': 1, 'feed.cursor': '' });
     this.loadFeed(true);
   },
 
@@ -219,6 +229,7 @@ Page({
       'feed.minPrice': d.minPrice,
       'feed.maxPrice': d.maxPrice,
       'feed.page': 1,
+      'feed.cursor': '',
     });
     this.loadFeed(true);
   },
@@ -232,7 +243,7 @@ Page({
       keyword: '',
       filterOpen: false,
       activeFilterCount: 0,
-      feed: { q: '', category: '全部', sort: 'rep', days: 0, minPrice: '', maxPrice: '', page: 1 },
+      feed: { q: '', category: '全部', sort: 'rep', days: 0, minPrice: '', maxPrice: '', page: 1, cursor: '' },
     });
     this.loadFeed(true);
   },

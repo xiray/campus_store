@@ -44,6 +44,7 @@ function decorateSale(sale) {
       statusText: o.status === 'completed' ? '已完成' : o.status === 'cancelled' ? '已取消' : '进行中',
       statusClass: o.status === 'completed' ? '' : o.status === 'cancelled' ? 'badge-plain' : 'badge-warn',
       canceled: o.status === 'cancelled',
+      expireText: o.status === 'active' && o.expiresAt ? fmt.timeFull(o.expiresAt) : '',
     });
   });
   return Object.assign({}, sale, {

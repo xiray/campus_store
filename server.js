@@ -21,7 +21,7 @@ const {
   monitorOf, requireMonitor,
 } = require('./lib/auth');
 const {
-  IMAGE_RE, saveDataURL,
+  IMAGE_RE, saveImageWithThumb,
   saveAudioBuffer, storeAudio, normalizeAudioFiles, sweepOrphans,
   sendFile,
 } = require('./lib/media');
@@ -31,14 +31,50 @@ const {
 } = require('./lib/views');
 const { assertListingAllowed, aiDescribe } = require('./lib/ai');
 const { feedQuery } = require('./lib/feed');
+const { ttlFromEnv, releaseStock, expireOrders } = require('./lib/orders');
 const wechat = require('./lib/wechat');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const STARTED_AT = Date.now();
 const PUBLIC_DIR = path.join(store.ROOT, 'public');
+const ORDER_TTL_MS = ttlFromEnv();
+const parsedSweep = Number(process.env.ORDER_SWEEP_MS);
+// 超时订单扫描间隔：默认每分钟一次；测试里可调小
+const ORDER_SWEEP_MS = Number.isFinite(parsedSweep) && parsedSweep > 0 ? Math.max(100, parsedSweep) : 60 * 1000;
+const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 8000;
+const HEALTH_MIN_FREE_MB = Number(process.env.HEALTH_MIN_FREE_MB) || 32;
+const VERSION = require('./package.json').version || '1.0.0';
+let shuttingDown = false;
 
 const db = () => store.db;
+
+/** 健康检查：同时看数据库可写性、上传目录、磁盘余量，以及在途关停状态。 */
+function healthReport() {
+  const sh = store.health();
+  const checks = {
+    shuttingDown: { ok: !shuttingDown, status: shuttingDown ? 'shutting_down' : 'running' },
+    db: { ok: sh.ok, writable: sh.writable, error: sh.error || null },
+    uploads: { ok: sh.uploadsWritable, writable: sh.uploadsWritable },
+    disk: {
+      ok: sh.freeBytes == null ? true : sh.freeBytes >= HEALTH_MIN_FREE_MB * 1024 * 1024,
+      freeBytes: sh.freeBytes,
+      minFreeBytes: HEALTH_MIN_FREE_MB * 1024 * 1024,
+    },
+    // AI 未配置时只是降级到模板，不影响服务就绪
+    ai: { ok: true, configured: !!db().settings.apiKey },
+  };
+  const ok = Object.keys(checks).every((k) => checks[k].ok);
+  return {
+    ok,
+    service: 'campus-store',
+    status: shuttingDown ? 'shutting_down' : ok ? 'ok' : 'degraded',
+    time: Date.now(),
+    uptime: Math.floor((Date.now() - STARTED_AT) / 1000),
+    version: VERSION,
+    checks,
+  };
+}
 
 /* ------------------------------------------------------------------ API 路由 */
 
@@ -55,7 +91,15 @@ async function api(req, res, url) {
   const method = req.method;
 
   /* ---------- 公共 ---------- */
-  if (p === '/api/health') return json(res, 200, { ok: true, service: 'campus-store', time: Date.now() });
+  // 存活探针：进程还在跑就 200，不依赖任何外部资源
+  if (p === '/api/health/live' && method === 'GET') {
+    return json(res, 200, { ok: true, service: 'campus-store', time: Date.now(), uptime: Math.floor((Date.now() - STARTED_AT) / 1000) });
+  }
+  // 就绪探针：数据库可写、上传目录可写、磁盘够用、未在关停中，任一不满足返回 503
+  if ((p === '/api/health' || p === '/api/health/ready') && method === 'GET') {
+    const report = healthReport();
+    return json(res, report.ok ? 200 : 503, report);
+  }
   if (p === '/api/categories' && method === 'GET')
     return json(res, 200, { categories: ['全部', ...db().categories] });
 
@@ -245,19 +289,28 @@ async function api(req, res, url) {
   if (p === '/api/feed' && method === 'GET') {
     const s = sessionOf(req);
     const data = feedQuery(url, s ? s.user : null);
-    const cats = db().categories.map((name) => ({
-      name,
-      count: db().items.filter((i) => i.status === 'active' && i.category === name).length,
-    }));
+    // 一次遍历算完分类计数与概览，别在 stats 里重复 filter
+    const catCounts = new Map();
+    let activeItems = 0;
+    db().items.forEach((i) => {
+      if (i.status !== 'active') return;
+      activeItems += 1;
+      catCounts.set(i.category, (catCounts.get(i.category) || 0) + 1);
+    });
+    let pendingApps = 0;
+    db().applications.forEach((a) => {
+      if (a.status === 'pending') pendingApps += 1;
+    });
+    const cats = db().categories.map((name) => ({ name, count: catCounts.get(name) || 0 }));
     return json(res, 200, {
       ...data,
       categories: ['全部', ...db().categories],
       catStats: cats,
       summary: {
-        items: db().items.filter((i) => i.status === 'active').length,
+        items: activeItems,
         users: db().users.length,
         orders: db().orders.length,
-        pending: db().applications.filter((a) => a.status === 'pending').length,
+        pending: pendingApps,
       },
     });
   }
@@ -499,8 +552,9 @@ async function api(req, res, url) {
   if (p === '/api/upload' && method === 'POST') {
     requireUser(req);
     const body = await readJSON(req);
-    const urlPath = saveDataURL(body.image);
-    return json(res, 200, { ok: true, url: urlPath });
+    // thumb 可选：新版小程序会同时上传一张压缩后的列表缩略图
+    const saved = saveImageWithThumb(body.image, body.thumb);
+    return json(res, 200, { ok: true, url: saved.url, thumb: saved.thumb });
   }
 
   // 语音走二进制 multipart（wx.uploadFile），不再把几 MB 录音 base64 塞进 JSON
@@ -633,6 +687,7 @@ async function api(req, res, url) {
       qty: app.qty,
       unitPrice: item.price,
       createdAt: Date.now(),
+      expiresAt: Date.now() + ORDER_TTL_MS,
       status: 'active',
       rated: {},
     };
@@ -859,6 +914,11 @@ async function api(req, res, url) {
     if (!order) throw new HttpError(404, '订单不存在');
     if (order.buyerId !== s.user.id && order.sellerId !== s.user.id) throw new HttpError(403, '你不在这个订单里');
     if ((order.status || 'active') !== 'active') throw new HttpError(409, '这个订单已经结束了');
+    // 已经过了确认时限但扫描还没跑到：立刻关单，不能再确认
+    if (order.expiresAt && order.expiresAt <= Date.now()) {
+      expireOrders({ ttlMs: ORDER_TTL_MS });
+      throw new HttpError(409, '订单已超过面交确认时限，已自动关闭并退回库存');
+    }
     order.status = 'completed';
     order.completedAt = Date.now();
     order.completedBy = s.user.id;
@@ -883,15 +943,16 @@ async function api(req, res, url) {
     if (!order) throw new HttpError(404, '订单不存在');
     if (order.buyerId !== s.user.id && order.sellerId !== s.user.id) throw new HttpError(403, '你不在这个订单里');
     if ((order.status || 'active') !== 'active') throw new HttpError(409, '这个订单已经结束了');
+    if (order.expiresAt && order.expiresAt <= Date.now()) {
+      expireOrders({ ttlMs: ORDER_TTL_MS });
+      throw new HttpError(409, '订单已超过面交确认时限，已自动关闭并退回库存');
+    }
     order.status = 'cancelled';
     order.cancelledAt = Date.now();
     order.cancelledBy = s.user.id;
     order.cancelReason = reason;
     const item = db().items.find((i) => i.id === order.itemId);
-    if (item) {
-      item.stock = Math.min(item.qty || 99, (item.stock || 0) + order.qty);
-      if (item.status === 'soldout' && item.stock > 0) item.status = 'active';
-    }
+    releaseStock(item, order);
     const otherId = order.buyerId === s.user.id ? order.sellerId : order.buyerId;
     notify(otherId, 'order', `订单已取消：《${item ? item.title : '交易'}》×${order.qty}${reason ? '，原因：' + reason : ''}`, {
       link: otherId === order.sellerId ? 'business' : 'orders',
@@ -1278,7 +1339,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-setInterval(() => {
+const sessionTimer = setInterval(() => {
   const now = Date.now();
   let changed = false;
   Object.entries(db().sessions).forEach(([token, s]) => {
@@ -1294,12 +1355,22 @@ setInterval(() => {
 }, 60 * 1000).unref();
 
 // 每 6 小时清一次没有数据库引用的上传文件（24 小时内的新文件不动）
-setInterval(() => {
+const orphanTimer = setInterval(() => {
   const swept = sweepOrphans();
   if (swept.removed) {
     console.log(`[uploads] 清理了 ${swept.removed} 个无引用文件（${(swept.bytes / 1024).toFixed(0)} KB）`);
   }
 }, 6 * 3600 * 1000).unref();
+
+// 启动时先给存量进行中订单补上截止时间并关掉已超时的，之后定时扫描
+{
+  const r = expireOrders({ ttlMs: ORDER_TTL_MS });
+  if (r.expired) console.log(`[orders] 启动时自动关闭了 ${r.expired} 个超时未确认的订单`);
+}
+const orderTimer = setInterval(() => {
+  const r = expireOrders({ ttlMs: ORDER_TTL_MS });
+  if (r.expired) console.log(`[orders] 自动关闭了 ${r.expired} 个超时未确认的订单`);
+}, ORDER_SWEEP_MS).unref();
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  拾集 · 校园二手集市 API`);
@@ -1319,11 +1390,37 @@ function flushAndExit(code) {
   process.exit(code);
 }
 
-function shutdown() {
-  flushAndExit(0);
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n[server] 收到 ${signal || '退出信号'}：停止接收新请求，等待在途请求完成…`);
+  // 停止后台定时任务，关停期间 /api/health 会返回 503
+  clearInterval(sessionTimer);
+  clearInterval(orphanTimer);
+  clearInterval(orderTimer);
+  let exited = false;
+  const done = () => {
+    if (exited) return;
+    exited = true;
+    clearTimeout(forceTimer);
+    flushAndExit(0);
+  };
+  // 兜底：超时后强制断开剩余连接，保证不会卡死在退出流程里
+  const forceTimer = setTimeout(() => {
+    console.error(`[server] 等待 ${SHUTDOWN_TIMEOUT_MS}ms 后仍有连接未结束，强制关闭`);
+    try {
+      if (server.closeAllConnections) server.closeAllConnections();
+    } catch (e) {}
+    done();
+  }, SHUTDOWN_TIMEOUT_MS);
+  server.close(done);
+  // 没有在途请求的空闲 keep-alive 连接直接关掉，不必等它自然超时
+  try {
+    if (server.closeIdleConnections) server.closeIdleConnections();
+  } catch (e) {}
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 // 兜底：任何未显式 flush 的 process.exit 也先写盘
 process.on('exit', () => {
   try {

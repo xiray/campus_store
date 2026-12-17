@@ -603,6 +603,10 @@ button.btn::after {
   border-radius: 12rpx;
   padding: 10rpx 14rpx;
 }
+.doc-note-warn {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
 .doc-actions {
   display: flex;
   align-items: center;

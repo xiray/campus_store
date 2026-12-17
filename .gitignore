@@ -4,6 +4,8 @@ node_modules
 data/*.db
 data/*.db-*
 data/db.json
+data/db.json.tmp
+data/db.corrupt-*.json
 data/store.db
 data/uploads/
 /uploads

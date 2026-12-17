@@ -44,6 +44,7 @@
               <text wx:if="{{item.endText}}">{{item.status === 'completed' ? '完成于 ' : '取消于 '}}{{item.endText}}</text>
             </view>
             <view wx:if="{{item.lastMessage}}" class="doc-note">最新私信：{{item.lastMessage}}</view>
+            <view wx:if="{{item.expireText}}" class="doc-note doc-note-warn">请在 {{item.expireText}} 前确认面交，超时订单会自动关闭并退回库存。</view>
             <view wx:if="{{item.status === 'cancelled'}}" class="doc-note">
               订单已取消{{item.cancelReason ? '：' + item.cancelReason : ''}}，库存已加回商品。
             </view>

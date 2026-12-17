@@ -119,11 +119,12 @@ miniprogram/
 - 会话识别：`sessionOf()` 依次尝试 Cookie `sid`、`x-session-token` 头、`Authorization: Bearer <token>`。
 - 退出登录：同样支持上述三种令牌来源。
 - 微信登录：`GET /api/wechat/status` 返回是否已配置；`POST /api/wechat/login` 用 `{ code, remember }` 换 openid，已绑定时直接返回 `sessionToken`，未绑定时返回 `{ needBind: true, bindToken }`；`POST /api/wechat/bind` 用 `{ bindToken, mode: "login" | "register", ... }` 绑定已有账号或注册并绑定。
-- 图片：小程序把压缩后的图片读成 base64 data URL，走原有 `POST /api/upload`；服务端按真实图片类型保存为 png/jpg/webp。
+- 图片：小程序把压缩后的图片读成 base64 data URL，同时用离屏 canvas 生成一张最长边 360px 的 JPEG 缩略图，一起走 `POST /api/upload`（`{ image, thumb }`）；服务端保存原图（png/jpg/webp）和 `<原图名>.thumb.jpg`，列表接口用 `coverThumb` / `thumbs` 下发缩略图，老图或低版本基础库自动回退原图。生成失败不影响上传。
+- 集市列表：`GET /api/feed` 返回 `nextCursor`，下一页带 `cursor=<nextCursor>`（同一筛选条件下的签名，换筛选会 400）；响应仍兼容老的 `page` 参数。小程序端按游标追加并做 id 去重。
 - AI：沿用 `POST /api/ai/describe`，返回 `title` / `price` / `description` 三项；未配置 Key 时返回简短的模板信息。
 - AI 配置：管理后台用 `GET/POST /api/monitor/settings` 读取/更新，POST 接受 `{ apiKey, baseUrl, model }`，`{ clearKey: true }` 清除 Key；Base URL 必须以 `http://` 或 `https://` 开头。
 - 售前咨询：`GET/POST /api/chat/item/:itemId`，按「商品 + 买家」形成会话；卖家查看时需带 `?peer=<buyerId>`。
-- 订单：`POST /api/orders/:id/confirm` 确认面交完成，`POST /api/orders/:id/cancel` 取消并把库存加回；只有 `completed` 订单能评分（`POST /api/orders/:id/rate`）。
+- 订单：`POST /api/orders/:id/confirm` 确认面交完成，`POST /api/orders/:id/cancel` 取消并把库存加回；只有 `completed` 订单能评分（`POST /api/orders/:id/rate`）。同意申请时订单会带 `expiresAt`（默认 72 小时后），超过时限未确认面交会由服务端自动取消、退回库存并通知买卖双方；「我的购买」「我的生意」会显示确认截止时间。
 - 语音消息：`POST /api/chat/:orderId` 或 `POST /api/chat/item/:itemId` 额外接受 `{ audio: "data:audio/mpeg;base64,...", duration }`，服务端存到 `data/uploads/` 并返回 `audio` / `duration` 字段（`GET` 时一起下发）。
 - 申请撤回：`POST /api/applications/:id/withdraw`。
 - 编辑商品：`PUT /api/items/:id`（服务端同时接受 `PATCH`，卖家本人），支持改价、补货、换图、改描述。

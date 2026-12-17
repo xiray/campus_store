@@ -10,7 +10,7 @@ function decorateOrder(o) {
   const item = o.item || {};
   const other = o.other || {};
   return Object.assign({}, o, {
-    cover: config.resolveImage((item.images || [])[0] || ''),
+    cover: config.resolveImage(item.coverThumb || (item.images || [])[0] || ''),
     itemTitle: item.title || '商品',
     otherName: other.realName || '同学',
     otherInitial: fmt.initial(other),
@@ -22,6 +22,7 @@ function decorateOrder(o) {
     statusText: o.status === 'completed' ? '已完成' : o.status === 'cancelled' ? '已取消' : '进行中',
     statusClass: o.status === 'completed' ? '' : o.status === 'cancelled' ? 'badge-plain' : 'badge-warn',
     endText: o.status === 'completed' ? fmt.timeFull(o.completedAt) : o.status === 'cancelled' ? fmt.timeFull(o.cancelledAt) : '',
+    expireText: o.status === 'active' && o.expiresAt ? fmt.timeFull(o.expiresAt) : '',
   });
 }
 
