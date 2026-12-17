@@ -378,6 +378,13 @@ async function main() {
     eq(r.status, 400);
   });
 
+  await t('非 JPEG 缩略图被忽略：上传仍成功并回退原图地址', async () => {
+    const r = await post('/api/upload', { body: { image: PNG, thumb: PNG }, token: users.seller.token });
+    eq(r.status, 200);
+    eq(r.data.thumb, r.data.url, '非 JPEG 缩略图不应另存');
+    ok(/\.png$/.test(r.data.url), '原图地址不对');
+  });
+
   await t('/uploads 目录穿越被拦截', async () => {
     const r = await get('/uploads/..%2F..%2Fdata%2Fdb.json');
     eq(r.status, 404);
