@@ -1,0 +1,2315 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f5f0">
+<title>学生 / 校区管理 · 拾集</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23188a5a'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3E%E6%8B%BE%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f7f5f0;
+    --bg-tint: #efece3;
+    --surface: #ffffff;
+    --surface-2: #fbfaf6;
+    --text: #1c2320;
+    --text-2: #5c6763;
+    --text-3: #8b958f;
+    --line: #e4ded2;
+    --line-strong: #d6cfc0;
+    --accent: #188a5a;
+    --accent-strong: #0f6f48;
+    --accent-soft: #e4f3ea;
+    --accent-ink: #0c5a3a;
+    --danger: #c94f3d;
+    --danger-soft: #fbece9;
+    --warn-bg: #fdf6e3;
+    --warn-line: #ecd9a8;
+    --warn-ink: #7a5a12;
+    --mono: "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --shadow: 0 24px 60px -32px rgba(28, 35, 32, .38);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1412;
+      --bg-tint: #131a17;
+      --surface: #171d1a;
+      --surface-2: #1b2320;
+      --text: #e9eeeb;
+      --text-2: #9aa8a2;
+      --text-3: #6f7d77;
+      --line: #2a342f;
+      --line-strong: #38453f;
+      --accent: #3ecf8e;
+      --accent-strong: #2fae76;
+      --accent-soft: #15291f;
+      --accent-ink: #8fe6bd;
+      --danger: #f07b68;
+      --danger-soft: #2b1a17;
+      --warn-bg: #241f12;
+      --warn-line: #4a3d1c;
+      --warn-ink: #e0c37a;
+      --shadow: 0 24px 60px -32px rgba(0, 0, 0, .7);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(circle at 12% -8%, var(--accent-soft), transparent 38%),
+      radial-gradient(circle at 92% 4%, var(--bg-tint), transparent 36%),
+      var(--bg);
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--accent); }
+  ::selection { background: var(--accent-soft); color: var(--accent-ink); }
+  [hidden] { display: none !important; }
+
+  /* ---------- 登录 ---------- */
+  .login-view { min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; }
+  .login-card {
+    width: min(430px, 100%);
+    padding: 36px 34px 30px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .mark {
+    width: 58px; height: 58px;
+    display: grid; place-items: center;
+    border-radius: 18px;
+    background: var(--accent); color: #fff;
+    font-size: 27px; font-weight: 800; letter-spacing: 1px;
+    box-shadow: 0 12px 26px -12px rgba(24, 138, 90, .8);
+  }
+  .eyebrow { font-family: var(--mono); font-size: 10.5px; letter-spacing: 2.4px; color: var(--text-3); }
+  .login-card h1 { margin: 18px 0 4px; font-size: 25px; letter-spacing: -.4px; }
+  .login-card .lead { margin: 0 0 24px; color: var(--text-2); font-size: 13.5px; }
+  .login-foot { margin: 16px 0 0; text-align: center; font-size: 11.5px; color: var(--text-3); }
+  .field { display: grid; gap: 7px; margin-bottom: 16px; }
+  .field > span { font-size: 12px; color: var(--text-3); }
+  .input {
+    width: 100%; height: 46px;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 13px;
+    background: var(--surface-2);
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  select.input { appearance: auto; padding-right: 8px; }
+  textarea.input {
+    height: auto;
+    min-height: 150px;
+    padding: 12px 14px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    resize: vertical;
+  }
+  .form-error { display: none; margin: 0 0 14px; color: var(--danger); font-size: 12.5px; }
+  .form-error.show { display: block; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 46px; padding: 0 18px;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    background: var(--accent); color: #fff;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, transform .1s, border-color .15s, color .15s;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  .btn:hover { background: var(--accent-strong); }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn[disabled]:hover { background: var(--accent); }
+  .btn.block { width: 100%; }
+  .btn.ghost { border-color: var(--line-strong); background: var(--surface-2); color: var(--text); }
+  .btn.ghost:hover { background: var(--surface); border-color: var(--accent); }
+  .btn.small { height: 36px; padding: 0 13px; font-size: 12.5px; border-radius: 10px; }
+  .btn.danger { background: var(--danger); }
+  .btn.danger:hover { filter: brightness(.94); }
+  .btn.danger-ghost { border-color: rgba(201, 79, 61, .35); background: var(--surface-2); color: var(--danger); }
+  .mini {
+    height: 28px; padding: 0 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 11.5px; color: var(--text-2);
+    cursor: pointer;
+  }
+  .mini:hover { border-color: var(--accent); color: var(--accent); }
+  .mini.danger { color: var(--danger); }
+  .mini.danger:hover { border-color: var(--danger); }
+  .link-btn {
+    border: 0; background: none; padding: 0;
+    color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .link-btn:hover { text-decoration: underline; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(14px);
+  }
+  .topbar-inner {
+    max-width: 1180px; margin: 0 auto; padding: 12px 22px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .brand .mark { width: 38px; height: 38px; border-radius: 12px; font-size: 19px; box-shadow: none; }
+  .brand-title { font-weight: 700; font-size: 14.5px; line-height: 1.2; }
+  .brand-sub { font-family: var(--mono); font-size: 9.5px; letter-spacing: 1.6px; color: var(--text-3); }
+  .spacer { flex: 1; }
+  .top-link { font-size: 12.5px; color: var(--text-2); text-decoration: none; }
+  .top-link:hover { color: var(--accent); }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 22px 60px; }
+  .page-head { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+  .page-head h1 { margin: 4px 0 2px; font-size: 26px; letter-spacing: -.6px; line-height: 1.2; }
+  .page-head p { margin: 0; color: var(--text-2); font-size: 13px; }
+
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .stat {
+    display: flex; align-items: baseline; gap: 8px;
+    padding: 9px 15px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface);
+    font-size: 12.5px; color: var(--text-2);
+  }
+  .stat b { font-family: var(--mono); font-size: 19px; color: var(--text); }
+  .stat.accent b { color: var(--accent); }
+
+  /* ---------- 标签页 ---------- */
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tab {
+    height: 40px; padding: 0 18px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 13px; font-weight: 600;
+    cursor: pointer;
+  }
+  .tab.active { border-color: transparent; background: var(--accent); color: #fff; }
+
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .card + .card { margin-top: 18px; }
+  .card-head {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .card-title { display: flex; align-items: baseline; gap: 9px; font-size: 14px; font-weight: 700; }
+  .card-title .count { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--text-3); }
+  .card-body { padding: 16px 18px 18px; }
+  .hint { margin: 8px 0 0; color: var(--text-3); font-size: 11.5px; line-height: 1.65; }
+  .section-label { font-size: 12px; color: var(--text-3); margin-bottom: 7px; display: block; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 14px; }
+  .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .row-actions .spacer { flex: 1; }
+  .file-input { display: none; }
+
+  .steps {
+    margin: 0 0 14px; padding: 0 0 0 18px;
+    color: var(--text-2); font-size: 12.5px; line-height: 1.8;
+  }
+  .file-drop { position: relative; }
+  .file-drop.dragover textarea.input { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  /* ---------- 可视化批量表格 ---------- */
+  .grid-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .grid-scroll { max-height: 430px; overflow: auto; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+  table.edit-table { min-width: 860px; }
+  table.edit-table th { position: sticky; top: 0; z-index: 2; }
+  table.edit-table td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.edit-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+  .cell {
+    width: 100%; height: 36px; padding: 0 9px;
+    border: 1px solid var(--line-strong); border-radius: 9px;
+    background: var(--surface); outline: none;
+    font-size: 12.5px; transition: border-color .12s, box-shadow .12s;
+  }
+  .cell:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .cell.mono { font-family: var(--mono); }
+  select.cell { padding: 0 4px; }
+  table.edit-table tr.bad td { background: var(--danger-soft); }
+  table.edit-table tr.bad .cell { border-color: rgba(201, 79, 61, .5); background: var(--danger-soft); }
+  .row-del { width: 30px; height: 30px; padding: 0; font-size: 12px; }
+  .paste-details { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .paste-details > summary {
+    display: flex; align-items: center; gap: 7px;
+    cursor: pointer; user-select: none;
+    color: var(--text-2); font-size: 12.5px; font-weight: 600;
+    list-style: none;
+  }
+  .paste-details > summary::-webkit-details-marker { display: none; }
+  .paste-details > summary::before { content: "▸"; color: var(--text-3); font-size: 11px; }
+  .paste-details[open] > summary::before { content: "▾"; }
+  .paste-details > summary:hover { color: var(--accent); }
+  .paste-body { margin-top: 12px; }
+
+  /* ---------- 预览 / 表格 ---------- */
+  .preview-box { margin-top: 14px; }
+  .preview-summary {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    margin-bottom: 8px; font-size: 12.5px; color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex; align-items: center;
+    padding: 2px 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .pill.ok { background: var(--accent-soft); color: var(--accent-ink); }
+  .pill.bad { background: var(--danger-soft); color: var(--danger); }
+  .pill.auto { background: var(--warn-bg); color: var(--warn-ink); }
+  .pill.muted { background: var(--surface-2); color: var(--text-3); border: 1px solid var(--line); }
+  .preview-scroll { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 13px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  thead th {
+    position: sticky; top: 0; z-index: 1;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text-3); font-size: 11px; font-weight: 600;
+    text-align: left; white-space: nowrap;
+  }
+  tbody td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr.bad { background: var(--danger-soft); }
+  .muted { color: var(--text-3); }
+  .mono { font-family: var(--mono); }
+  .name-cell { font-weight: 600; }
+  .sub { display: block; margin-top: 1px; font-family: var(--mono); font-size: 10.5px; color: var(--text-3); font-weight: 400; }
+  .pw { font-family: var(--mono); }
+  .pw.masked { letter-spacing: 1px; color: var(--text-3); }
+  .pw-actions { display: inline-flex; gap: 4px; margin-left: 6px; }
+  .badge {
+    display: inline-flex; align-items: center;
+    margin-left: 6px; padding: 2px 8px;
+    border: 1px solid var(--line); border-radius: 999px;
+    font-size: 10.5px; font-weight: 500; color: var(--text-3); white-space: nowrap;
+  }
+  .badge.live { border-color: transparent; background: var(--accent-soft); color: var(--accent-ink); }
+  .empty { padding: 34px 18px; text-align: center; color: var(--text-3); font-size: 13px; }
+
+  .search {
+    position: relative; width: 230px; max-width: 100%;
+  }
+  .search .input { height: 36px; padding-left: 32px; border-radius: 10px; font-size: 12.5px; }
+  .search::before {
+    content: "⌕"; position: absolute; left: 11px; top: 50%; transform: translateY(-52%);
+    color: var(--text-3); font-size: 17px; pointer-events: none;
+  }
+
+  /* ---------- 结果 ---------- */
+  .result-card { border-color: rgba(24, 138, 90, .35); }
+  .result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .result-title { font-size: 14px; font-weight: 700; }
+  .result-body { padding: 14px 18px 18px; }
+  .result-scroll { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 13px; }
+
+  .warn {
+    display: flex; align-items: flex-start; gap: 10px;
+    margin-bottom: 18px; padding: 11px 14px;
+    border: 1px solid var(--warn-line); border-radius: 13px;
+    background: var(--warn-bg); color: var(--warn-ink);
+    font-size: 12.5px; line-height: 1.55;
+  }
+
+  /* ---------- 弹窗 / 提示 ---------- */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 60;
+    display: none; place-items: center;
+    padding: 20px;
+    background: rgba(12, 18, 15, .5);
+    backdrop-filter: blur(3px);
+  }
+  .modal-mask.show { display: grid; }
+  .modal {
+    width: min(440px, 100%);
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .modal h2 { margin: 0 0 4px; font-size: 17px; }
+  .modal .modal-sub { margin: 0 0 18px; color: var(--text-2); font-size: 12.5px; }
+  .modal .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; z-index: 80;
+    transform: translate(-50%, 10px);
+    max-width: min(92vw, 520px);
+    padding: 11px 18px;
+    border-radius: 13px;
+    background: #1c2320; color: #fff;
+    font-size: 13px;
+    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .6);
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 620px) {
+    .topbar-inner { padding: 10px 14px; gap: 8px; }
+    .top-link { display: none; }
+    .wrap { padding: 18px 14px 50px; }
+    .page-head h1 { font-size: 22px; }
+    .card-body { padding: 14px; }
+    .card-head { padding: 12px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<div class="login-view" id="loginView">
+  <form class="login-card" id="loginForm" autocomplete="off">
+    <div class="mark">拾</div>
+    <div class="eyebrow" style="margin-top:16px">CAMPUS LOOP · STUDENT ADMIN</div>
+    <h1>学生 / 校区管理</h1>
+    <p class="lead">批量添加学生和校区。登录口令与 <a href="/admin">管理后台</a> 共用。</p>
+    <label class="field">
+      <span>管理员口令</span>
+      <input class="input" id="loginPassword" type="password" placeholder="请输入管理员口令" autocomplete="current-password">
+    </label>
+    <p class="form-error" id="loginError"></p>
+    <button class="btn block" type="submit" id="loginBtn">进入管理</button>
+    <p class="login-foot">口令来自服务端环境变量 MONITOR_PASSWORD（默认 sasu123456）</p>
+  </form>
+</div>
+
+<!-- 主界面 -->
+<div id="appView" hidden>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="mark">拾</div>
+        <div>
+          <div class="brand-title">学生 / 校区管理</div>
+          <div class="brand-sub">BULK ENROLL</div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <a class="top-link" href="/admin">管理后台</a>
+      <button class="btn ghost small" type="button" id="refreshBtn">刷新</button>
+      <button class="btn ghost small" type="button" id="logoutBtn">退出</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">批量录入</div>
+        <h1>学生与校区</h1>
+        <p>从 Excel 直接复制粘贴，或导入 CSV 文件；先预览，再一键批量添加。</p>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">校区 <b id="statCampuses">0</b> 个</div>
+      <div class="stat accent">学生 <b id="statStudents">0</b> 人</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" type="button" data-tab="students">批量添加学生</button>
+      <button class="tab" type="button" data-tab="campuses">校区管理</button>
+    </div>
+
+    <!-- ================= 学生 ================= -->
+    <section id="tab-students">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">批量添加学生 <span class="count">表格填写 / Excel 导入</span></div>
+          <div class="spacer"></div>
+        </div>
+        <div class="card-body">
+          <ol class="steps">
+            <li>直接在下方表格里填写（点「+ 添加一行」），或点「导入 Excel / CSV」把名单读进表格。</li>
+            <li>用户名、密码、校区可以留空：用户名自动生成 <b class="mono">stu0001</b>，密码用默认密码，校区用默认校区。</li>
+            <li>表格会实时提示每行能不能导入，点「确认导入」后成功账号可一键复制或导出 CSV。</li>
+          </ol>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>默认校区（表格里没选校区时使用）</span>
+              <select class="input" id="defaultCampus"></select>
+            </label>
+            <label class="field">
+              <span>默认密码（没填密码时使用，至少 6 位）</span>
+              <input class="input" id="defaultPassword" type="text" value="123456" maxlength="64" spellcheck="false">
+            </label>
+          </div>
+
+          <div class="grid-toolbar">
+            <button class="btn ghost small" type="button" id="studentAddRowBtn">+ 添加一行</button>
+            <button class="btn ghost small" type="button" id="studentAdd5Btn">+ 添加 5 行</button>
+            <button class="btn ghost small" type="button" id="studentGridFileBtn">导入 Excel / CSV</button>
+            <input class="file-input" type="file" id="studentGridFile" accept=".xlsx,.csv,.tsv,.txt">
+            <button class="btn ghost small" type="button" id="studentGridClearBtn">清空表格</button>
+            <div class="spacer"></div>
+            <button class="btn small" type="button" id="studentGridImportBtn" disabled>确认导入</button>
+          </div>
+
+          <div class="preview-scroll grid-scroll">
+            <table class="edit-table">
+              <thead><tr><th style="width:34px">#</th><th style="min-width:108px">姓名</th><th style="min-width:132px">班级</th><th style="min-width:152px">校区</th><th style="min-width:122px">用户名</th><th style="min-width:112px">密码</th><th style="min-width:170px">状态</th><th style="width:44px"></th></tr></thead>
+              <tbody id="studentGridBody"></tbody>
+            </table>
+          </div>
+          <div class="preview-summary" id="studentGridSummary" style="margin-top:10px"></div>
+          <p class="hint">导入 Excel / CSV 时会自动识别表头：姓名 / 班级 / 校区（校区码或校区名）/ 用户名（也认「学号」）/ 密码；没有表头时按 姓名, 班级, 校区码, 用户名, 密码 的顺序读取。</p>
+
+          <details class="paste-details">
+            <summary>也可以粘贴文本批量导入（从 Excel 复制后粘贴）</summary>
+            <div class="paste-body">
+              <div class="file-drop" id="studentDrop">
+                <textarea class="input" id="studentInput" spellcheck="false" placeholder="姓名,班级,校区码,用户名,密码&#10;张三,高一(1)班,1234,zhangsan,123456&#10;李四,高一(2)班,1234,,&#10;王五,高一(2)班,1234,wangwu,abc12345"></textarea>
+              </div>
+              <div class="row-actions">
+                <button class="btn ghost small" type="button" id="studentSampleBtn">填入示例</button>
+                <button class="btn ghost small" type="button" id="studentFileBtn">导入文本文件</button>
+                <input class="file-input" type="file" id="studentFile" accept=".csv,.tsv,.txt,text/csv,text/plain">
+                <button class="btn ghost small" type="button" id="studentClearBtn">清空</button>
+                <div class="spacer"></div>
+                <button class="btn small" type="button" id="studentImportBtn" disabled>确认导入</button>
+              </div>
+              <div class="preview-box" id="studentPreviewBox" hidden>
+                <div class="preview-summary" id="studentPreviewSummary"></div>
+                <div class="preview-scroll">
+                  <table>
+                    <thead><tr><th>行</th><th>姓名</th><th>班级</th><th>校区</th><th>用户名</th><th>密码</th><th>状态</th></tr></thead>
+                    <tbody id="studentPreviewBody"></tbody>
+                  </table>
+                </div>
+                <p class="hint" id="studentPreviewMore"></p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- 导入结果 -->
+      <div class="card result-card" id="studentResultCard" hidden>
+        <div class="result-head">
+          <div class="result-title">导入结果</div>
+          <span class="pill ok" id="studentResultOk">成功 0</span>
+          <span class="pill bad" id="studentResultBadText">失败 0</span>
+          <div class="spacer"></div>
+          <button class="btn ghost small" type="button" id="copyCreatedBtn">复制成功账号</button>
+          <button class="btn ghost small" type="button" id="exportCreatedBtn">导出 CSV</button>
+          <button class="btn ghost small" type="button" id="refillFailedBtn">失败行放回输入框</button>
+        </div>
+        <div class="result-body">
+          <div class="result-scroll">
+            <table>
+              <thead><tr><th>行</th><th>姓名</th><th>班级</th><th>校区</th><th>用户名</th><th>密码</th><th>结果</th></tr></thead>
+              <tbody id="studentResultBody"></tbody>
+            </table>
+          </div>
+          <p class="hint">密码是明文初始密码，请只发给对应同学；拿到账号后即可在小程序登录并修改。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">学生列表 <span class="count" id="studentCount"></span></div>
+          <div class="spacer"></div>
+          <div class="search">
+            <input class="input" id="studentSearch" type="search" placeholder="搜索姓名 / 用户名 / 班级 / 校区" autocomplete="off">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>姓名 / 用户名</th><th>班级</th><th>校区</th><th>密码</th><th>注册时间</th></tr></thead>
+            <tbody id="studentRows"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="studentEmpty" hidden>还没有学生，或没有匹配的结果</div>
+      </div>
+    </section>
+
+    <!-- ================= 校区 ================= -->
+    <section id="tab-campuses" hidden>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">批量添加校区 <span class="count">表格填写 / Excel 导入</span></div>
+          <div class="spacer"></div>
+        </div>
+        <div class="card-body">
+          <ol class="steps">
+            <li>直接在下方表格填写，或点「导入 Excel / CSV」把校区表读进表格。</li>
+            <li>每行一个校区：校区名、4 位校区码、4 位校区密码；校区名留空时自动叫「校区+校区码」。</li>
+            <li>校区码必须唯一，表格会实时提示；点「确认添加」后学生即可用这个校区码 + 校区密码注册。</li>
+          </ol>
+
+          <div class="grid-toolbar">
+            <button class="btn ghost small" type="button" id="campusAddRowBtn">+ 添加一行</button>
+            <button class="btn ghost small" type="button" id="campusAdd5Btn">+ 添加 5 行</button>
+            <button class="btn ghost small" type="button" id="campusGridFileBtn">导入 Excel / CSV</button>
+            <input class="file-input" type="file" id="campusGridFile" accept=".xlsx,.csv,.tsv,.txt">
+            <button class="btn ghost small" type="button" id="campusGridClearBtn">清空表格</button>
+            <div class="spacer"></div>
+            <button class="btn small" type="button" id="campusGridImportBtn" disabled>确认添加</button>
+          </div>
+
+          <div class="preview-scroll grid-scroll">
+            <table class="edit-table">
+              <thead><tr><th style="width:34px">#</th><th style="min-width:160px">校区名</th><th style="min-width:110px">校区码（4 位）</th><th style="min-width:130px">校区密码（4 位）</th><th style="min-width:170px">状态</th><th style="width:44px"></th></tr></thead>
+              <tbody id="campusGridBody"></tbody>
+            </table>
+          </div>
+          <div class="preview-summary" id="campusGridSummary" style="margin-top:10px"></div>
+          <p class="hint">导入 Excel / CSV 时自动识别表头：校区名 / 校区码 / 校区密码；没有表头时按 校区名, 校区码, 校区密码 的顺序读取。</p>
+
+          <details class="paste-details">
+            <summary>也可以粘贴文本批量添加</summary>
+            <div class="paste-body">
+              <div class="file-drop" id="campusDrop">
+                <textarea class="input" id="campusInput" spellcheck="false" placeholder="校区名,校区码,校区密码&#10;东校区,1001,2001&#10;西校区,1002,2002"></textarea>
+              </div>
+              <div class="row-actions">
+                <button class="btn ghost small" type="button" id="campusSampleBtn">填入示例</button>
+                <button class="btn ghost small" type="button" id="campusFileBtn">导入文本文件</button>
+                <input class="file-input" type="file" id="campusFile" accept=".csv,.tsv,.txt,text/csv,text/plain">
+                <button class="btn ghost small" type="button" id="campusClearBtn">清空</button>
+                <div class="spacer"></div>
+                <button class="btn small" type="button" id="campusImportBtn" disabled>确认添加</button>
+              </div>
+              <div class="preview-box" id="campusPreviewBox" hidden>
+                <div class="preview-summary" id="campusPreviewSummary"></div>
+                <div class="preview-scroll">
+                  <table>
+                    <thead><tr><th>行</th><th>校区名</th><th>校区码</th><th>校区密码</th><th>状态</th></tr></thead>
+                    <tbody id="campusPreviewBody"></tbody>
+                  </table>
+                </div>
+                <p class="hint" id="campusPreviewMore"></p>
+              </div>
+            </div>
+          </details>
+
+          <div style="margin-top:18px; padding-top:16px; border-top:1px dashed var(--line)">
+            <div class="section-label">快速添加单个校区</div>
+            <div class="grid-2">
+              <label class="field">
+                <span>校区名</span>
+                <input class="input" id="singleCampusName" maxlength="20" placeholder="例如：东校区">
+              </label>
+              <label class="field">
+                <span>4 位校区码</span>
+                <input class="input" id="singleCampusCode" maxlength="4" inputmode="numeric" placeholder="例如 1001">
+              </label>
+              <label class="field">
+                <span>4 位校区密码</span>
+                <input class="input" id="singleCampusPassword" maxlength="4" inputmode="numeric" placeholder="例如 2001">
+              </label>
+            </div>
+            <div class="row-actions">
+              <div class="spacer"></div>
+              <button class="btn small" type="button" id="singleCampusAdd">添加这个校区</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card result-card" id="campusResultCard" hidden>
+        <div class="result-head">
+          <div class="result-title">校区导入结果</div>
+          <span class="pill ok" id="campusResultOk">成功 0</span>
+          <span class="pill bad" id="campusResultBadText">失败 0</span>
+          <div class="spacer"></div>
+          <button class="btn ghost small" type="button" id="campusRefillFailedBtn">失败行放回输入框</button>
+        </div>
+        <div class="result-body">
+          <div class="result-scroll">
+            <table>
+              <thead><tr><th>行</th><th>校区名</th><th>校区码</th><th>校区密码</th><th>结果</th></tr></thead>
+              <tbody id="campusResultBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">校区列表 <span class="count" id="campusCount"></span></div>
+          <div class="spacer"></div>
+          <span class="hint" style="margin:0">带「默认」的校区对应 /admin 里的校区核验</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>校区名</th><th>校区码</th><th>校区密码</th><th>学生数</th><th>创建时间</th><th style="text-align:right">操作</th></tr></thead>
+            <tbody id="campusRows"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="campusEmpty" hidden>还没有校区</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 编辑校区 -->
+<div class="modal-mask" id="editCampusModal">
+  <form class="modal" id="editCampusForm" autocomplete="off">
+    <h2>编辑校区</h2>
+    <p class="modal-sub" id="editCampusSub">修改后立即生效；该校区学生身上的校区信息会一起更新。</p>
+    <label class="field">
+      <span>校区名</span>
+      <input class="input" id="editCampusName" maxlength="20">
+    </label>
+    <div class="grid-2">
+      <label class="field">
+        <span>4 位校区码</span>
+        <input class="input" id="editCampusCode" maxlength="4" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span>4 位校区密码</span>
+        <input class="input" id="editCampusPassword" maxlength="4" inputmode="numeric">
+      </label>
+    </div>
+    <p class="form-error" id="editCampusError"></p>
+    <div class="row">
+      <button class="btn ghost" type="button" id="editCampusCancel">取消</button>
+      <button class="btn" type="submit" id="editCampusSave">保存</button>
+    </div>
+  </form>
+</div>
+
+<!-- 删除有学生的校区时选择转移目标 -->
+<div class="modal-mask" id="moveCampusModal">
+  <form class="modal" id="moveCampusForm">
+    <h2>转移学生后删除</h2>
+    <p class="modal-sub" id="moveCampusSub"></p>
+    <label class="field">
+      <span>把这些学生转移到</span>
+      <select class="input" id="moveCampusTarget"></select>
+    </label>
+    <div class="row">
+      <button class="btn ghost" type="button" id="moveCampusCancel">取消</button>
+      <button class="btn danger" type="submit" id="moveCampusConfirm">转移并删除</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (sel) { return document.querySelector(sel); };
+  var state = {
+    campuses: [],
+    students: [],
+    studentsTotal: 0,
+    tab: 'students',
+    revealed: {},
+    studentQuery: '',
+    studentPlan: null,
+    campusPlan: null,
+    studentGrid: [],
+    campusGrid: [],
+    studentGridPlan: null,
+    campusGridPlan: null,
+    nextRowKey: 0,
+    importingStudents: false,
+    importingCampuses: false,
+    editingCampusId: '',
+    deletingCampusId: '',
+    lastStudentResult: null,
+    lastCampusResult: null,
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  function fmt(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '—';
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function request(url, opts) {
+    opts = opts || {};
+    var init = { method: opts.method || 'GET', headers: {}, credentials: 'same-origin' };
+    if (opts.body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+    }
+    return fetch(url, init).then(function (res) {
+      return res.text().then(function (text) {
+        var data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch (e) { data = {}; }
+        if (!res.ok) {
+          var err = new Error(data.error || ('请求失败（' + res.status + '）'));
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------ 登录 / 加载 */
+
+  function showLogin() {
+    $('#loginView').hidden = false;
+    $('#appView').hidden = true;
+  }
+  function showApp() {
+    $('#loginView').hidden = true;
+    $('#appView').hidden = false;
+  }
+
+  function loadAll() {
+    return Promise.all([request('/api/user/campuses'), request('/api/user/students')]).then(function (res) {
+      state.campuses = res[0].campuses || [];
+      state.students = res[1].students || [];
+      state.studentsTotal = res[1].total != null ? res[1].total : state.students.length;
+      renderAll();
+    });
+  }
+
+  function handleError(e) {
+    if (e && e.status === 401) {
+      showLogin();
+      return;
+    }
+    toast((e && e.message) || '操作失败');
+  }
+
+  /* ------------------------------------------------------------ 解析：CSV / TSV / 空白 */
+
+  function splitDelimited(line, delim) {
+    var out = [];
+    var cur = '';
+    var quoted = false;
+    for (var i = 0; i < line.length; i += 1) {
+      var ch = line[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') { cur += '"'; i += 1; }
+          else quoted = false;
+        } else cur += ch;
+      } else if (ch === '"') {
+        quoted = true;
+      } else if (ch === delim) {
+        out.push(cur);
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out.map(function (x) { return String(x).trim(); });
+  }
+
+  function splitLine(line) {
+    if (line.indexOf('\t') >= 0) return splitDelimited(line, '\t');
+    if (line.indexOf(',') >= 0) return splitDelimited(line, ',');
+    if (line.indexOf('，') >= 0) return splitDelimited(line, '，');
+    if (line.indexOf(';') >= 0) return splitDelimited(line, ';');
+    if (line.indexOf('；') >= 0) return splitDelimited(line, '；');
+    return line.trim().split(/\s+/);
+  }
+
+  /**
+   * 把文本解析成二维表；第一行若是表头（命中 >=2 个已知列名）则按表头映射，
+   * 否则按 defaultOrder 的位置映射。返回每行的原始文本，便于失败后原样放回输入框。
+   */
+  function parseTable(text, aliases, defaultOrder) {
+    var lines = String(text || '').replace(/^\ufeff/, '').replace(/\r/g, '').split('\n')
+      .map(function (l) { return l.trim(); })
+      .filter(function (l) { return l.length > 0; });
+    if (!lines.length) return { rows: [], hasHeader: false };
+
+    var firstCells = splitLine(lines[0]);
+    var map = {};
+    var hit = 0;
+    var keys = Object.keys(aliases);
+    var usedColumns = {};
+    // 第一轮只认完全相等的列名，避免「校区码」被「校区」这样的短别名抢走
+    firstCells.forEach(function (cell, i) {
+      var c = String(cell).toLowerCase().replace(/\s+/g, '');
+      if (!c) return;
+      for (var k = 0; k < keys.length; k += 1) {
+        if (map[keys[k]] != null) continue;
+        var list = aliases[keys[k]];
+        if (list.some(function (a) { return c === a.toLowerCase(); })) {
+          map[keys[k]] = i;
+          usedColumns[i] = true;
+          hit += 1;
+          break;
+        }
+      }
+    });
+    // 第二轮再按包含关系匹配自由写法，例如「学生姓名」「所在班级」
+    firstCells.forEach(function (cell, i) {
+      if (usedColumns[i]) return;
+      var c = String(cell).toLowerCase().replace(/\s+/g, '');
+      if (!c) return;
+      for (var k = 0; k < keys.length; k += 1) {
+        if (map[keys[k]] != null) continue;
+        var list = aliases[keys[k]];
+        if (list.some(function (a) { var low = a.toLowerCase(); return low.length >= 2 && c.indexOf(low) >= 0; })) {
+          map[keys[k]] = i;
+          usedColumns[i] = true;
+          hit += 1;
+          break;
+        }
+      }
+    });
+
+    var hasHeader = hit >= 2;
+    if (!hasHeader) {
+      map = {};
+      defaultOrder.forEach(function (k, i) { map[k] = i; });
+    }
+    var rows = [];
+    for (var r = hasHeader ? 1 : 0; r < lines.length; r += 1) {
+      var cells = splitLine(lines[r]);
+      var row = { line: r + 1, raw: lines[r] };
+      Object.keys(map).forEach(function (k) {
+        var idx = map[k];
+        row[k] = idx != null && cells[idx] != null ? String(cells[idx]).trim() : '';
+      });
+      rows.push(row);
+    }
+    return { rows: rows, hasHeader: hasHeader };
+  }
+
+  var STUDENT_ALIASES = {
+    realName: ['姓名', '真实姓名', '名字', '学生姓名', 'name'],
+    className: ['班级', '班别', '行政班', '年级班级', 'class'],
+    campus: ['校区码', '校区', '校区编号', '校区代码', 'campuscode', 'campus'],
+    username: ['用户名', '账号', '登录名', '学号', 'username'],
+    password: ['密码', '登录密码', '初始密码', 'password'],
+  };
+  var CAMPUS_ALIASES = {
+    name: ['校区名', '校区名称', '校区', '名称', 'name'],
+    code: ['校区码', '校区代码', '校区编号', '代码', '编号', 'code'],
+    password: ['校区密码', '密码', 'password'],
+  };
+
+  /* ------------------------------------------------------------ 校区查找 */
+
+  function findCampusRef(ref) {
+    var s = String(ref == null ? '' : ref).trim();
+    if (!s) return null;
+    var i;
+    for (i = 0; i < state.campuses.length; i += 1) if (state.campuses[i].id === s) return state.campuses[i];
+    for (i = 0; i < state.campuses.length; i += 1) if (String(state.campuses[i].code) === s) return state.campuses[i];
+    for (i = 0; i < state.campuses.length; i += 1) if (state.campuses[i].name === s) return state.campuses[i];
+    return null;
+  }
+
+  function selectedDefaultCampus() {
+    var id = $('#defaultCampus').value;
+    for (var i = 0; i < state.campuses.length; i += 1) if (state.campuses[i].id === id) return state.campuses[i];
+    return null;
+  }
+
+  /* ------------------------------------------------------------ 渲染：基本 */
+
+  function renderStats() {
+    $('#statCampuses').textContent = state.campuses.length;
+    $('#statStudents').textContent = state.studentsTotal;
+  }
+
+  function renderCampusOptions() {
+    var sel = $('#defaultCampus');
+    var prev = sel.value;
+    sel.innerHTML = '';
+    if (!state.campuses.length) {
+      var none = document.createElement('option');
+      none.value = '';
+      none.textContent = '请先添加校区';
+      sel.appendChild(none);
+      return;
+    }
+    state.campuses.forEach(function (c) {
+      var opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.name + '（' + c.code + '）';
+      sel.appendChild(opt);
+    });
+    if (prev && state.campuses.some(function (c) { return c.id === prev; })) sel.value = prev;
+  }
+
+  function renderAll() {
+    renderStats();
+    renderCampusOptions();
+    ensureGridRows();
+    renderStudentGrid();
+    renderCampusGrid();
+    renderStudentList();
+    renderCampusList();
+    refreshStudentPreview();
+    refreshCampusPreview();
+  }
+
+  /* ------------------------------------------------------------ 学生：列表 */
+
+  function filteredStudents() {
+    var q = state.studentQuery.trim().toLowerCase();
+    if (!q) return state.students;
+    return state.students.filter(function (u) {
+      return [u.username, u.realName, u.className, u.campusName, u.campusCode, u.id].some(function (v) {
+        return String(v || '').toLowerCase().indexOf(q) >= 0;
+      });
+    });
+  }
+
+  function studentPwCell(u) {
+    if (!u.hasPassword) return '<span class="muted">未记录</span>';
+    var show = !!state.revealed[u.id];
+    return '<span class="pw' + (show ? '' : ' masked') + '">' + (show ? esc(u.password) : '••••••') + '</span>' +
+      '<span class="pw-actions">' +
+      '<button class="mini" type="button" data-act="toggle-pw" data-id="' + esc(u.id) + '">' + (show ? '隐藏' : '显示') + '</button>' +
+      '<button class="mini" type="button" data-act="copy-pw" data-id="' + esc(u.id) + '">复制</button>' +
+      '</span>';
+  }
+
+  function renderStudentList() {
+    var list = filteredStudents();
+    var body = $('#studentRows');
+    var limit = 500;
+    body.innerHTML = list.slice(0, limit).map(function (u) {
+      var campus = u.campusName ? esc(u.campusName) + ' <span class="muted mono">' + esc(u.campusCode) + '</span>' : '<span class="muted">未记录</span>';
+      return '<tr>' +
+        '<td><div class="name-cell">' + esc(u.realName || '未填写') + '</div><div class="sub">@' + esc(u.username) + '</div></td>' +
+        '<td class="muted">' + esc(u.className || '—') + '</td>' +
+        '<td>' + campus + '</td>' +
+        '<td>' + studentPwCell(u) + '</td>' +
+        '<td class="muted mono" style="font-size:11px">' + esc(fmt(u.createdAt)) + '</td>' +
+        '</tr>';
+    }).join('');
+    $('#studentCount').textContent = list.length + ' / ' + state.students.length + (state.studentsTotal !== state.students.length ? '（共 ' + state.studentsTotal + '）' : '');
+    $('#studentEmpty').hidden = list.length > 0;
+    if (list.length > limit) toast('只显示了前 ' + limit + ' 位学生，请用搜索缩小范围');
+  }
+
+  /* ------------------------------------------------------------ 学生：解析与预览 */
+
+  function maxStuNumber() {
+    var max = 0;
+    state.students.forEach(function (u) {
+      var m = /^stu(\d+)$/i.exec(String(u.username || ''));
+      if (m) max = Math.max(max, Number(m[1]));
+    });
+    return max;
+  }
+
+  /** 校验一批学生（粘贴文本和可视化表格共用）。sourceRows 每项：key/realName/className/campus/username/password/line/raw */
+  function validateStudentRows(sourceRows) {
+    var defaultCampus = selectedDefaultCampus();
+    var defaultPassword = $('#defaultPassword').value.trim() || '123456';
+    var existing = {};
+    state.students.forEach(function (u) { existing[String(u.username || '').toLowerCase()] = true; });
+    var seen = {};
+    var autoNo = maxStuNumber();
+    var passwordOk = defaultPassword.length >= 6;
+
+    var rows = sourceRows.map(function (r) {
+      var errors = [];
+      var realName = String(r.realName || '').trim();
+      var className = String(r.className || '').trim();
+      var campus = null;
+      var campusText = '';
+      if (realName.length < 2) errors.push('姓名至少 2 个字');
+      if (!className) errors.push('缺少班级');
+
+      var campusRef = String(r.campus || '').trim();
+      if (campusRef) {
+        campus = findCampusRef(campusRef);
+        if (!campus) errors.push('校区不存在：' + campusRef);
+      } else if (defaultCampus) {
+        campus = defaultCampus;
+      } else {
+        errors.push('缺少校区码');
+      }
+      campusText = campus ? campus.name + ' ' + campus.code : campusRef;
+
+      var username = String(r.username || '').trim();
+      var usernameAuto = false;
+      if (username) {
+        if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{3,16}$/.test(username)) errors.push('用户名需 3~16 位中英文/数字/下划线');
+        else if (existing[username.toLowerCase()]) errors.push('用户名已存在');
+        else if (seen[username.toLowerCase()]) errors.push('本批次用户名重复');
+      } else {
+        usernameAuto = true;
+        do {
+          autoNo += 1;
+          username = 'stu' + String(autoNo).padStart(4, '0');
+        } while (existing[username.toLowerCase()] || seen[username.toLowerCase()]);
+      }
+
+      var rowPassword = String(r.password || '');
+      var password = rowPassword || defaultPassword;
+      var passwordAuto = !rowPassword;
+      if (password.length < 6) errors.push('密码至少 6 位');
+      if (password.length > 64) errors.push('密码不能超过 64 位');
+      if (!rowPassword && !passwordOk) errors.push('默认密码至少 6 位');
+
+      if (!errors.length) seen[username.toLowerCase()] = true;
+      return {
+        key: r.key || '',
+        line: r.line,
+        raw: r.raw,
+        realName: realName,
+        className: className,
+        campusCode: campus ? String(campus.code) : campusRef,
+        campusName: campus ? campus.name : '',
+        campusLookup: campusRef,
+        username: username,
+        usernameAuto: usernameAuto,
+        password: password,
+        passwordAuto: passwordAuto,
+        errors: errors,
+      };
+    });
+
+    return { rows: rows, valid: rows.filter(function (r) { return !r.errors.length; }) };
+  }
+
+  function buildStudentPlan() {
+    var parsed = parseTable($('#studentInput').value, STUDENT_ALIASES, ['realName', 'className', 'campus', 'username', 'password']);
+    return validateStudentRows(parsed.rows);
+  }
+
+  function buildStudentGridPlan() {
+    var rows = [];
+    state.studentGrid.forEach(function (g, i) {
+      var filled = ['realName', 'className', 'campus', 'username', 'password'].some(function (k) {
+        return String(g[k] || '').trim() !== '';
+      });
+      if (!filled) return;
+      rows.push({
+        key: g.key,
+        line: i + 1,
+        raw: '',
+        realName: g.realName || '',
+        className: g.className || '',
+        campus: g.campus || '',
+        username: g.username || '',
+        password: g.password || '',
+      });
+    });
+    return validateStudentRows(rows);
+  }
+
+  function renderStudentPreview() {
+    var plan = state.studentPlan;
+    var box = $('#studentPreviewBox');
+    if (!plan || !plan.rows.length) {
+      box.hidden = true;
+      $('#studentImportBtn').disabled = true;
+      $('#studentImportBtn').textContent = '确认导入';
+      return;
+    }
+    box.hidden = false;
+    var okCount = plan.valid.length;
+    var badCount = plan.rows.length - okCount;
+    $('#studentPreviewSummary').innerHTML =
+      '<span class="pill ok">可导入 ' + okCount + ' 人</span>' +
+      (badCount ? '<span class="pill bad">' + badCount + ' 行有问题，不会导入</span>' : '') +
+      '<span class="muted">共 ' + plan.rows.length + ' 行</span>';
+    var showRows = plan.rows.slice(0, 300);
+    $('#studentPreviewBody').innerHTML = showRows.map(function (r) {
+      var ok = !r.errors.length;
+      return '<tr class="' + (ok ? '' : 'bad') + '">' +
+        '<td class="muted mono">' + r.line + '</td>' +
+        '<td>' + esc(r.realName || '—') + '</td>' +
+        '<td>' + esc(r.className || '—') + '</td>' +
+        '<td>' + (r.campusName ? esc(r.campusName) + ' <span class="muted mono">' + esc(r.campusCode) + '</span>' : esc(r.campusLookup || '—')) + '</td>' +
+        '<td class="mono">' + esc(r.username || '—') + (r.usernameAuto && r.username ? ' <span class="pill auto">自动</span>' : '') + '</td>' +
+        '<td class="mono">' + esc(r.password) + (r.passwordAuto ? ' <span class="pill auto">默认</span>' : '') + '</td>' +
+        '<td>' + (ok ? '<span class="pill ok">可导入</span>' : '<span class="pill bad">' + esc(r.errors.join('；')) + '</span>') + '</td>' +
+        '</tr>';
+    }).join('');
+    $('#studentPreviewMore').textContent = plan.rows.length > 300 ? '预览只显示前 300 行，导入时会处理全部 ' + plan.rows.length + ' 行。' : '';
+    var btn = $('#studentImportBtn');
+    btn.disabled = !okCount || state.importingStudents;
+    btn.textContent = state.importingStudents ? '正在导入…' : '确认导入 ' + okCount + ' 名学生';
+  }
+
+  var previewTimer = null;
+  function refreshStudentPreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(function () {
+      try { state.studentPlan = buildStudentPlan(); } catch (e) { state.studentPlan = null; }
+      renderStudentPreview();
+    }, 60);
+  }
+
+  /* ------------------------------------------------------------ 可视化表格：学生 */
+
+  function newRowKey(prefix) {
+    state.nextRowKey += 1;
+    return prefix + state.nextRowKey;
+  }
+
+  function blankStudentRow() {
+    return { key: newRowKey('s'), realName: '', className: '', campus: '', username: '', password: '' };
+  }
+
+  function blankCampusRow() {
+    return { key: newRowKey('c'), name: '', code: '', password: '' };
+  }
+
+  /** 表格永远保留至少几行空白行，方便直接开始填写。 */
+  function ensureGridRows() {
+    while (state.studentGrid.length < 5) state.studentGrid.push(blankStudentRow());
+    while (state.campusGrid.length < 3) state.campusGrid.push(blankCampusRow());
+  }
+
+  function campusSelectHtml(selected) {
+    var def = selectedDefaultCampus();
+    var defLabel = def ? '默认（' + esc(def.name) + ' ' + esc(def.code) + '）' : '默认校区';
+    var html = '<option value="">' + defLabel + '</option>';
+    state.campuses.forEach(function (c) {
+      var code = String(c.code);
+      html += '<option value="' + esc(code) + '"' + (String(selected || '') === code ? ' selected' : '') + '>' + esc(c.name) + '（' + esc(code) + '）</option>';
+    });
+    return html;
+  }
+
+  function renderStudentGrid() {
+    var body = $('#studentGridBody');
+    body.innerHTML = state.studentGrid.map(function (g, i) {
+      return '<tr data-key="' + esc(g.key) + '">' +
+        '<td class="muted mono sg-no">' + (i + 1) + '</td>' +
+        '<td><input class="cell" data-field="realName" maxlength="20" placeholder="姓名" value="' + esc(g.realName) + '"></td>' +
+        '<td><input class="cell" data-field="className" maxlength="24" placeholder="例如 高一(1)班" value="' + esc(g.className) + '"></td>' +
+        '<td><select class="cell" data-field="campus">' + campusSelectHtml(g.campus) + '</select></td>' +
+        '<td><input class="cell mono" data-field="username" maxlength="16" placeholder="自动生成" value="' + esc(g.username) + '"></td>' +
+        '<td><input class="cell mono" data-field="password" maxlength="64" placeholder="默认密码" value="' + esc(g.password) + '"></td>' +
+        '<td class="sg-status"></td>' +
+        '<td><button class="mini danger row-del" type="button" data-act="del-student-row" title="删除这一行">×</button></td>' +
+        '</tr>';
+    }).join('');
+    renderStudentGridValidation();
+  }
+
+  function renderStudentGridValidation() {
+    var body = $('#studentGridBody');
+    if (!body) return;
+    var plan;
+    try { plan = buildStudentGridPlan(); } catch (e) { plan = { rows: [], valid: [] }; }
+    state.studentGridPlan = plan;
+    Array.prototype.forEach.call(body.querySelectorAll('tr'), function (tr) {
+      tr.classList.remove('bad');
+      var st = tr.querySelector('.sg-status');
+      if (st) st.innerHTML = '';
+    });
+    plan.rows.forEach(function (r) {
+      var tr = body.querySelector('tr[data-key="' + r.key + '"]');
+      if (!tr) return;
+      var st = tr.querySelector('.sg-status');
+      if (r.errors.length) {
+        tr.classList.add('bad');
+        if (st) st.innerHTML = '<span class="pill bad">' + esc(r.errors.join('；')) + '</span>';
+      } else if (st) {
+        st.innerHTML = '<span class="pill ok">可导入</span>';
+      }
+      var uInput = tr.querySelector('[data-field="username"]');
+      if (uInput && !String((state.studentGrid.filter(function (x) { return x.key === r.key; })[0] || {}).username || '').trim()) {
+        uInput.placeholder = r.username || '自动生成';
+      }
+      var pInput = tr.querySelector('[data-field="password"]');
+      if (pInput && !String((state.studentGrid.filter(function (x) { return x.key === r.key; })[0] || {}).password || '').trim()) {
+        pInput.placeholder = r.password || '默认密码';
+      }
+    });
+    var okCount = plan.valid.length;
+    var badCount = plan.rows.length - okCount;
+    $('#studentGridSummary').innerHTML = plan.rows.length
+      ? '<span class="pill ok">可导入 ' + okCount + ' 人</span>' +
+        (badCount ? '<span class="pill bad">' + badCount + ' 行有问题，不会导入</span>' : '') +
+        '<span class="muted">已填 ' + plan.rows.length + ' 行，留空的行会被忽略</span>'
+      : '<span class="muted">还没有填写学生，点「+ 添加一行」开始；也可以直接导入 Excel / CSV。</span>';
+    var btn = $('#studentGridImportBtn');
+    btn.disabled = !okCount || state.importingStudents;
+    btn.textContent = state.importingStudents ? '正在导入…' : okCount ? '确认导入 ' + okCount + ' 名学生' : '确认导入';
+  }
+
+  function addStudentRows(n) {
+    for (var i = 0; i < n; i += 1) state.studentGrid.push(blankStudentRow());
+    renderStudentGrid();
+    var rows = $('#studentGridBody').querySelectorAll('tr');
+    var last = rows[rows.length - 1];
+    if (last) {
+      last.scrollIntoView({ block: 'nearest' });
+      var inp = last.querySelector('input');
+      if (inp) inp.focus();
+    }
+  }
+
+  function onStudentGridInput(e) {
+    var input = e.target;
+    if (!input || !input.getAttribute || !input.getAttribute('data-field')) return;
+    var tr = input.closest ? input.closest('tr') : null;
+    if (!tr) return;
+    var key = tr.getAttribute('data-key');
+    var row = null;
+    state.studentGrid.forEach(function (g) { if (g.key === key) row = g; });
+    if (!row) return;
+    row[input.getAttribute('data-field')] = input.value;
+    renderStudentGridValidation();
+  }
+
+  /* ------------------------------------------------------------ 学生：导入 */
+
+  function chunk(array, size) {
+    var out = [];
+    for (var i = 0; i < array.length; i += size) out.push(array.slice(i, i + size));
+    return out;
+  }
+
+  function importStudents() {
+    if (state.importingStudents) return;
+    state.studentPlan = buildStudentPlan();
+    var plan = state.studentPlan;
+    if (!plan.valid.length) { toast('没有可导入的有效行'); return; }
+    state.importingStudents = true;
+    renderStudentPreview();
+    var created = [];
+    var failed = [];
+    // 先把客户端校验不通过的行计入失败（保留原文，可放回输入框）
+    plan.rows.forEach(function (r) {
+      if (r.errors.length) {
+        failed.push({
+          realName: r.realName, className: r.className, username: r.username, campus: r.campusCode,
+          password: r.password, error: r.errors.join('；'), raw: r.raw, line: r.line,
+        });
+      }
+    });
+    var valid = plan.valid;
+    var chunks = chunk(valid, 50);
+    var done = 0;
+    var chain = Promise.resolve();
+    chunks.forEach(function (part) {
+      chain = chain.then(function () {
+        $('#studentImportBtn').textContent = '正在导入 ' + done + '/' + valid.length + '…';
+        var payload = {
+          rows: part.map(function (r) {
+            return {
+              realName: r.realName, className: r.className, username: r.username,
+              password: r.password, campus: r.campusCode,
+            };
+          }),
+        };
+        return request('/api/user/students/batch', { method: 'POST', body: payload }).then(function (d) {
+          (d.created || []).forEach(function (c) { created.push(c); });
+          (d.failed || []).forEach(function (f) {
+            var src = part[f.row - 1];
+            failed.push({
+              realName: f.realName, className: f.className, username: f.username, campus: f.campus,
+              password: src ? src.password : '', error: f.error, raw: src ? src.raw : '', line: src ? src.line : '',
+            });
+          });
+          done += part.length;
+        }).catch(function (e) {
+          part.forEach(function (r) {
+            failed.push({
+              realName: r.realName, className: r.className, username: r.username, campus: r.campusCode,
+              password: r.password, error: e.message || '导入失败', raw: r.raw, line: r.line,
+            });
+          });
+          done += part.length;
+        });
+      });
+    });
+    chain.then(function () {
+      state.importingStudents = false;
+      state.lastStudentResult = { created: created, failed: failed, at: Date.now() };
+      $('#studentInput').value = '';
+      state.studentPlan = null;
+      renderStudentPreview();
+      renderStudentResult();
+      toast('导入完成：成功 ' + created.length + ' 人' + (failed.length ? '，失败 ' + failed.length + ' 行' : ''));
+      return loadAll();
+    }).catch(function (e) {
+      state.importingStudents = false;
+      renderStudentPreview();
+      handleError(e);
+    });
+  }
+
+  function importStudentGrid() {
+    if (state.importingStudents) return;
+    var plan = buildStudentGridPlan();
+    if (!plan.valid.length) { toast('没有可导入的有效行'); return; }
+    state.importingStudents = true;
+    renderStudentGridValidation();
+    var valid = plan.valid;
+    var created = [];
+    var failed = [];
+    plan.rows.forEach(function (r) {
+      if (r.errors.length) {
+        failed.push({
+          realName: r.realName, className: r.className, username: r.username, campus: r.campusCode,
+          password: r.password, error: r.errors.join('；'), raw: '', line: r.line, key: r.key,
+        });
+      }
+    });
+    var done = 0;
+    var chain = Promise.resolve();
+    chunk(valid, 50).forEach(function (part) {
+      chain = chain.then(function () {
+        $('#studentGridImportBtn').textContent = '正在导入 ' + done + '/' + valid.length + '…';
+        return request('/api/user/students/batch', {
+          method: 'POST',
+          body: {
+            rows: part.map(function (r) {
+              return {
+                realName: r.realName, className: r.className, username: r.username,
+                password: r.password, campus: r.campusCode,
+              };
+            }),
+          },
+        }).then(function (d) {
+          (d.created || []).forEach(function (c) { created.push(c); });
+          (d.failed || []).forEach(function (f) {
+            var src = part[f.row - 1];
+            failed.push({
+              realName: f.realName, className: f.className, username: f.username, campus: f.campus,
+              password: src ? src.password : '', error: f.error, raw: '', line: src ? src.line : '', key: src ? src.key : '',
+            });
+          });
+          done += part.length;
+        }).catch(function (e) {
+          part.forEach(function (r) {
+            failed.push({
+              realName: r.realName, className: r.className, username: r.username, campus: r.campusCode,
+              password: r.password, error: e.message || '导入失败', raw: '', line: r.line, key: r.key,
+            });
+          });
+          done += part.length;
+        });
+      });
+    });
+    chain.then(function () {
+      state.importingStudents = false;
+      state.lastStudentResult = { created: created, failed: failed, at: Date.now(), fromGrid: true };
+      // 成功的行从表格移除；有问题（或有改动）的行保留，方便改正后重试
+      var keep = {};
+      failed.forEach(function (f) { if (f.key) keep[f.key] = true; });
+      state.studentGrid = state.studentGrid.filter(function (g) { return !!keep[g.key]; });
+      ensureGridRows();
+      renderStudentGrid();
+      renderStudentResult();
+      toast('导入完成：成功 ' + created.length + ' 人' + (failed.length ? '，' + failed.length + ' 行保留在表格里' : ''));
+      return loadAll();
+    }).catch(function (e) {
+      state.importingStudents = false;
+      renderStudentGridValidation();
+      handleError(e);
+    });
+  }
+
+  function renderStudentResult() {
+    var res = state.lastStudentResult;
+    var card = $('#studentResultCard');
+    if (!res) { card.hidden = true; return; }
+    card.hidden = false;
+    $('#studentResultOk').textContent = '成功 ' + res.created.length;
+    $('#studentResultBadText').textContent = '失败 ' + res.failed.length;
+    var rowsHtml = [];
+    var createdSorted = res.created.slice().sort(function (a, b) { return (a.row || 0) - (b.row || 0); });
+    createdSorted.forEach(function (c) {
+      rowsHtml.push('<tr>' +
+        '<td class="muted mono">' + esc(c.row || '') + '</td>' +
+        '<td>' + esc(c.realName) + '</td>' +
+        '<td>' + esc(c.className) + '</td>' +
+        '<td>' + esc(c.campusName) + ' <span class="muted mono">' + esc(c.campusCode) + '</span></td>' +
+        '<td class="mono">' + esc(c.username) + '</td>' +
+        '<td class="mono">' + esc(c.password) + '</td>' +
+        '<td><span class="pill ok">已添加</span></td>' +
+        '</tr>');
+    });
+    res.failed.forEach(function (f) {
+      rowsHtml.push('<tr class="bad">' +
+        '<td class="muted mono">' + esc(f.line || '') + '</td>' +
+        '<td>' + esc(f.realName || '—') + '</td>' +
+        '<td>' + esc(f.className || '—') + '</td>' +
+        '<td>' + esc(f.campus || '—') + '</td>' +
+        '<td class="mono">' + esc(f.username || '—') + '</td>' +
+        '<td class="mono">' + esc(f.password || '—') + '</td>' +
+        '<td><span class="pill bad">' + esc(f.error) + '</span></td>' +
+        '</tr>');
+    });
+    $('#studentResultBody').innerHTML = rowsHtml.join('');
+    $('#copyCreatedBtn').disabled = !res.created.length;
+    $('#exportCreatedBtn').disabled = !res.created.length;
+    $('#refillFailedBtn').disabled = !res.failed.some(function (f) { return f.raw; });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+    document.body.removeChild(ta);
+  }
+
+  function downloadCsv(filename, lines) {
+    var csv = lines.map(function (cells) {
+      return cells.map(function (v) {
+        var s = String(v == null ? '' : v);
+        if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      }).join(',');
+    }).join('\r\n');
+    var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+  }
+
+  /* ------------------------------------------------------------ 校区：解析与预览 */
+
+  function validateCampusRows(sourceRows) {
+    var existing = {};
+    state.campuses.forEach(function (c) { existing[String(c.code)] = true; });
+    var seen = {};
+    var rows = sourceRows.map(function (r) {
+      var errors = [];
+      var code = String(r.code || '').trim();
+      var password = String(r.password || '').trim();
+      var name = String(r.name || '').trim();
+      if (!/^\d{4}$/.test(code)) errors.push('校区码需要是 4 位数字');
+      if (!/^\d{4}$/.test(password)) errors.push('校区密码需要是 4 位数字');
+      if (/^\d{4}$/.test(code)) {
+        if (existing[code]) errors.push('校区码 ' + code + ' 已存在');
+        else if (seen[code]) errors.push('本批次校区码重复');
+      }
+      if (!name && /^\d{4}$/.test(code)) name = '校区' + code;
+      if (!errors.length) seen[code] = true;
+      return { key: r.key || '', line: r.line, raw: r.raw, name: name, code: code, password: password, errors: errors };
+    });
+    return { rows: rows, valid: rows.filter(function (r) { return !r.errors.length; }) };
+  }
+
+  function buildCampusPlan() {
+    var parsed = parseTable($('#campusInput').value, CAMPUS_ALIASES, ['name', 'code', 'password']);
+    return validateCampusRows(parsed.rows);
+  }
+
+  function buildCampusGridPlan() {
+    var rows = [];
+    state.campusGrid.forEach(function (g, i) {
+      var filled = ['name', 'code', 'password'].some(function (k) { return String(g[k] || '').trim() !== ''; });
+      if (!filled) return;
+      rows.push({ key: g.key, line: i + 1, raw: '', name: g.name || '', code: g.code || '', password: g.password || '' });
+    });
+    return validateCampusRows(rows);
+  }
+
+  function renderCampusPreview() {
+    var plan = state.campusPlan;
+    var box = $('#campusPreviewBox');
+    if (!plan || !plan.rows.length) {
+      box.hidden = true;
+      $('#campusImportBtn').disabled = true;
+      $('#campusImportBtn').textContent = '确认添加';
+      return;
+    }
+    box.hidden = false;
+    var okCount = plan.valid.length;
+    var badCount = plan.rows.length - okCount;
+    $('#campusPreviewSummary').innerHTML =
+      '<span class="pill ok">可添加 ' + okCount + ' 个校区</span>' +
+      (badCount ? '<span class="pill bad">' + badCount + ' 行有问题，不会添加</span>' : '') +
+      '<span class="muted">共 ' + plan.rows.length + ' 行</span>';
+    var showRows = plan.rows.slice(0, 300);
+    $('#campusPreviewBody').innerHTML = showRows.map(function (r) {
+      var ok = !r.errors.length;
+      return '<tr class="' + (ok ? '' : 'bad') + '">' +
+        '<td class="muted mono">' + r.line + '</td>' +
+        '<td>' + esc(r.name || '—') + '</td>' +
+        '<td class="mono">' + esc(r.code || '—') + '</td>' +
+        '<td class="mono">' + esc(r.password || '—') + '</td>' +
+        '<td>' + (ok ? '<span class="pill ok">可添加</span>' : '<span class="pill bad">' + esc(r.errors.join('；')) + '</span>') + '</td>' +
+        '</tr>';
+    }).join('');
+    $('#campusPreviewMore').textContent = plan.rows.length > 300 ? '预览只显示前 300 行，导入时会处理全部 ' + plan.rows.length + ' 行。' : '';
+    var btn = $('#campusImportBtn');
+    btn.disabled = !okCount || state.importingCampuses;
+    btn.textContent = state.importingCampuses ? '正在添加…' : '确认添加 ' + okCount + ' 个校区';
+  }
+
+  var campusPreviewTimer = null;
+  function refreshCampusPreview() {
+    clearTimeout(campusPreviewTimer);
+    campusPreviewTimer = setTimeout(function () {
+      try { state.campusPlan = buildCampusPlan(); } catch (e) { state.campusPlan = null; }
+      renderCampusPreview();
+    }, 60);
+  }
+
+  /* ------------------------------------------------------------ 可视化表格：校区 */
+
+  function renderCampusGrid() {
+    var body = $('#campusGridBody');
+    body.innerHTML = state.campusGrid.map(function (g, i) {
+      return '<tr data-key="' + esc(g.key) + '">' +
+        '<td class="muted mono cg-no">' + (i + 1) + '</td>' +
+        '<td><input class="cell" data-field="name" maxlength="20" placeholder="例如 东校区" value="' + esc(g.name) + '"></td>' +
+        '<td><input class="cell mono" data-field="code" maxlength="4" inputmode="numeric" placeholder="4 位数字" value="' + esc(g.code) + '"></td>' +
+        '<td><input class="cell mono" data-field="password" maxlength="4" inputmode="numeric" placeholder="4 位数字" value="' + esc(g.password) + '"></td>' +
+        '<td class="cg-status"></td>' +
+        '<td><button class="mini danger row-del" type="button" data-act="del-campus-row" title="删除这一行">×</button></td>' +
+        '</tr>';
+    }).join('');
+    renderCampusGridValidation();
+  }
+
+  function renderCampusGridValidation() {
+    var body = $('#campusGridBody');
+    if (!body) return;
+    var plan;
+    try { plan = buildCampusGridPlan(); } catch (e) { plan = { rows: [], valid: [] }; }
+    state.campusGridPlan = plan;
+    Array.prototype.forEach.call(body.querySelectorAll('tr'), function (tr) {
+      tr.classList.remove('bad');
+      var st = tr.querySelector('.cg-status');
+      if (st) st.innerHTML = '';
+    });
+    plan.rows.forEach(function (r) {
+      var tr = body.querySelector('tr[data-key="' + r.key + '"]');
+      if (!tr) return;
+      var st = tr.querySelector('.cg-status');
+      if (r.errors.length) {
+        tr.classList.add('bad');
+        if (st) st.innerHTML = '<span class="pill bad">' + esc(r.errors.join('；')) + '</span>';
+      } else if (st) {
+        st.innerHTML = '<span class="pill ok">可添加</span>';
+      }
+    });
+    var okCount = plan.valid.length;
+    var badCount = plan.rows.length - okCount;
+    $('#campusGridSummary').innerHTML = plan.rows.length
+      ? '<span class="pill ok">可添加 ' + okCount + ' 个校区</span>' +
+        (badCount ? '<span class="pill bad">' + badCount + ' 行有问题，不会添加</span>' : '') +
+        '<span class="muted">已填 ' + plan.rows.length + ' 行，留空的行会被忽略</span>'
+      : '<span class="muted">还没有填写校区，点「+ 添加一行」开始；也可以直接导入 Excel / CSV。</span>';
+    var btn = $('#campusGridImportBtn');
+    btn.disabled = !okCount || state.importingCampuses;
+    btn.textContent = state.importingCampuses ? '正在添加…' : okCount ? '确认添加 ' + okCount + ' 个校区' : '确认添加';
+  }
+
+  function addCampusRows(n) {
+    for (var i = 0; i < n; i += 1) state.campusGrid.push(blankCampusRow());
+    renderCampusGrid();
+    var rows = $('#campusGridBody').querySelectorAll('tr');
+    var last = rows[rows.length - 1];
+    if (last) {
+      last.scrollIntoView({ block: 'nearest' });
+      var inp = last.querySelector('input');
+      if (inp) inp.focus();
+    }
+  }
+
+  function onCampusGridInput(e) {
+    var input = e.target;
+    if (!input || !input.getAttribute || !input.getAttribute('data-field')) return;
+    var tr = input.closest ? input.closest('tr') : null;
+    if (!tr) return;
+    var key = tr.getAttribute('data-key');
+    var row = null;
+    state.campusGrid.forEach(function (g) { if (g.key === key) row = g; });
+    if (!row) return;
+    row[input.getAttribute('data-field')] = input.value;
+    renderCampusGridValidation();
+  }
+
+  function importCampuses() {
+    if (state.importingCampuses) return;
+    state.campusPlan = buildCampusPlan();
+    var plan = state.campusPlan;
+    if (!plan.valid.length) { toast('没有可添加的有效行'); return; }
+    state.importingCampuses = true;
+    renderCampusPreview();
+    var created = [];
+    var failed = [];
+    plan.rows.forEach(function (r) {
+      if (r.errors.length) failed.push({ name: r.name, code: r.code, password: r.password, error: r.errors.join('；'), raw: r.raw, line: r.line });
+    });
+    var valid = plan.valid;
+    var parts = chunk(valid, 50);
+    var done = 0;
+    var chain = Promise.resolve();
+    parts.forEach(function (part) {
+      chain = chain.then(function () {
+        $('#campusImportBtn').textContent = '正在添加 ' + done + '/' + valid.length + '…';
+        return request('/api/user/campuses/batch', {
+          method: 'POST',
+          body: { rows: part.map(function (r) { return { name: r.name, code: r.code, password: r.password }; }) },
+        }).then(function (d) {
+          (d.created || []).forEach(function (c) { created.push(c); });
+          (d.failed || []).forEach(function (f) {
+            var src = part[f.index - 1];
+            failed.push({ name: f.name, code: f.code, password: f.password, error: f.error, raw: src ? src.raw : '', line: src ? src.line : '' });
+          });
+          done += part.length;
+        }).catch(function (e) {
+          part.forEach(function (r) {
+            failed.push({ name: r.name, code: r.code, password: r.password, error: e.message || '添加失败', raw: r.raw, line: r.line });
+          });
+          done += part.length;
+        });
+      });
+    });
+    chain.then(function () {
+      state.importingCampuses = false;
+      state.lastCampusResult = { created: created, failed: failed, at: Date.now() };
+      $('#campusInput').value = '';
+      state.campusPlan = null;
+      renderCampusPreview();
+      renderCampusResult();
+      toast('添加完成：成功 ' + created.length + ' 个校区' + (failed.length ? '，失败 ' + failed.length + ' 行' : ''));
+      return loadAll();
+    }).catch(function (e) {
+      state.importingCampuses = false;
+      renderCampusPreview();
+      handleError(e);
+    });
+  }
+
+  function importCampusGrid() {
+    if (state.importingCampuses) return;
+    var plan = buildCampusGridPlan();
+    if (!plan.valid.length) { toast('没有可添加的有效行'); return; }
+    state.importingCampuses = true;
+    renderCampusGridValidation();
+    var valid = plan.valid;
+    var created = [];
+    var failed = [];
+    plan.rows.forEach(function (r) {
+      if (r.errors.length) {
+        failed.push({ name: r.name, code: r.code, password: r.password, error: r.errors.join('；'), raw: '', line: r.line, key: r.key });
+      }
+    });
+    var chain = Promise.resolve();
+    chunk(valid, 50).forEach(function (part) {
+      chain = chain.then(function () {
+        return request('/api/user/campuses/batch', {
+          method: 'POST',
+          body: { rows: part.map(function (r) { return { name: r.name, code: r.code, password: r.password }; }) },
+        }).then(function (d) {
+          (d.created || []).forEach(function (c) { created.push(c); });
+          (d.failed || []).forEach(function (f) {
+            var src = part[f.index - 1];
+            failed.push({ name: f.name, code: f.code, password: f.password, error: f.error, raw: '', line: src ? src.line : '', key: src ? src.key : '' });
+          });
+        }).catch(function (e) {
+          part.forEach(function (r) {
+            failed.push({ name: r.name, code: r.code, password: r.password, error: e.message || '添加失败', raw: '', line: r.line, key: r.key });
+          });
+        });
+      });
+    });
+    chain.then(function () {
+      state.importingCampuses = false;
+      state.lastCampusResult = { created: created, failed: failed, at: Date.now(), fromGrid: true };
+      var keep = {};
+      failed.forEach(function (f) { if (f.key) keep[f.key] = true; });
+      state.campusGrid = state.campusGrid.filter(function (g) { return !!keep[g.key]; });
+      ensureGridRows();
+      renderCampusGrid();
+      renderCampusResult();
+      toast('添加完成：成功 ' + created.length + ' 个校区' + (failed.length ? '，' + failed.length + ' 行保留在表格里' : ''));
+      return loadAll();
+    }).catch(function (e) {
+      state.importingCampuses = false;
+      renderCampusGridValidation();
+      handleError(e);
+    });
+  }
+
+  function renderCampusResult() {
+    var res = state.lastCampusResult;
+    var card = $('#campusResultCard');
+    if (!res) { card.hidden = true; return; }
+    card.hidden = false;
+    $('#campusResultOk').textContent = '成功 ' + res.created.length;
+    $('#campusResultBadText').textContent = '失败 ' + res.failed.length;
+    var html = '';
+    res.created.forEach(function (c) {
+      html += '<tr><td class="muted mono">—</td><td>' + esc(c.name) + '</td><td class="mono">' + esc(c.code) + '</td><td class="mono">' + esc(c.password) + '</td><td><span class="pill ok">已添加</span></td></tr>';
+    });
+    res.failed.forEach(function (f) {
+      html += '<tr class="bad"><td class="muted mono">' + esc(f.line || '') + '</td><td>' + esc(f.name || '—') + '</td><td class="mono">' + esc(f.code || '—') + '</td><td class="mono">' + esc(f.password || '—') + '</td><td><span class="pill bad">' + esc(f.error) + '</span></td></tr>';
+    });
+    $('#campusResultBody').innerHTML = html;
+    $('#campusRefillFailedBtn').disabled = !res.failed.some(function (f) { return f.raw; });
+  }
+
+  /* ------------------------------------------------------------ 校区：列表与增删改 */
+
+  function renderCampusList() {
+    var body = $('#campusRows');
+    body.innerHTML = state.campuses.map(function (c) {
+      return '<tr>' +
+        '<td><span class="name-cell">' + esc(c.name) + '</span>' + (c.legacy ? '<span class="badge live">默认</span>' : '') + '</td>' +
+        '<td class="mono">' + esc(c.code) + '</td>' +
+        '<td class="mono">' + esc(c.password) + '</td>' +
+        '<td>' + esc(c.students || 0) + ' 人</td>' +
+        '<td class="muted mono" style="font-size:11px">' + esc(fmt(c.createdAt)) + '</td>' +
+        '<td style="text-align:right; white-space:nowrap">' +
+        '<button class="mini" type="button" data-act="edit-campus" data-id="' + esc(c.id) + '">编辑</button> ' +
+        '<button class="mini danger" type="button" data-act="delete-campus" data-id="' + esc(c.id) + '">删除</button>' +
+        '</td></tr>';
+    }).join('');
+    $('#campusCount').textContent = state.campuses.length + ' 个';
+    $('#campusEmpty').hidden = state.campuses.length > 0;
+  }
+
+  function openEditCampus(id) {
+    var c = null;
+    state.campuses.forEach(function (x) { if (x.id === id) c = x; });
+    if (!c) return;
+    state.editingCampusId = id;
+    $('#editCampusName').value = c.name;
+    $('#editCampusCode').value = c.code;
+    $('#editCampusPassword').value = c.password;
+    $('#editCampusError').classList.remove('show');
+    $('#editCampusSub').textContent = '该校区下有 ' + (c.students || 0) + ' 名学生；修改后学生身上的校区信息会一起更新。';
+    $('#editCampusModal').classList.add('show');
+  }
+
+  function saveEditCampus(e) {
+    e.preventDefault();
+    var id = state.editingCampusId;
+    var name = $('#editCampusName').value.trim();
+    var code = $('#editCampusCode').value.trim();
+    var password = $('#editCampusPassword').value.trim();
+    var errEl = $('#editCampusError');
+    errEl.classList.remove('show');
+    if (!name) { errEl.textContent = '请填写校区名'; errEl.classList.add('show'); return; }
+    if (!/^\d{4}$/.test(code)) { errEl.textContent = '校区码需要是 4 位数字'; errEl.classList.add('show'); return; }
+    if (!/^\d{4}$/.test(password)) { errEl.textContent = '校区密码需要是 4 位数字'; errEl.classList.add('show'); return; }
+    var btn = $('#editCampusSave');
+    btn.disabled = true;
+    request('/api/user/campuses/' + encodeURIComponent(id), { method: 'PATCH', body: { name: name, code: code, password: password } })
+      .then(function () {
+        $('#editCampusModal').classList.remove('show');
+        toast('校区已更新');
+        return loadAll();
+      })
+      .catch(function (err) {
+        if (err.status === 401) { showLogin(); return; }
+        errEl.textContent = err.message || '保存失败';
+        errEl.classList.add('show');
+      })
+      .then(function () { btn.disabled = false; });
+  }
+
+  function askDeleteCampus(id) {
+    var c = null;
+    state.campuses.forEach(function (x) { if (x.id === id) c = x; });
+    if (!c) return;
+    var others = state.campuses.filter(function (x) { return x.id !== id; });
+    if (!others.length) { toast('至少保留一个校区'); return; }
+    if (!c.students) {
+      if (!window.confirm('确定删除校区「' + c.name + '（' + c.code + '）」吗？')) return;
+      deleteCampus(id, '');
+      return;
+    }
+    state.deletingCampusId = id;
+    $('#moveCampusSub').textContent = '校区「' + c.name + '」下还有 ' + c.students + ' 名学生。删除前需要把这些学生转移到另一个校区：';
+    var sel = $('#moveCampusTarget');
+    sel.innerHTML = others.map(function (o) {
+      return '<option value="' + esc(o.id) + '">' + esc(o.name + '（' + o.code + '）· ' + (o.students || 0) + ' 人') + '</option>';
+    }).join('');
+    $('#moveCampusModal').classList.add('show');
+  }
+
+  function deleteCampus(id, moveTo) {
+    request('/api/user/campuses/' + encodeURIComponent(id), { method: 'DELETE', body: { moveTo: moveTo || '' } })
+      .then(function (d) {
+        $('#moveCampusModal').classList.remove('show');
+        toast(d.moved ? '已转移 ' + d.moved + ' 名学生并删除校区' : '校区已删除');
+        return loadAll();
+      })
+      .catch(function (e) { handleError(e); });
+  }
+
+  /* ------------------------------------------------------------ 文件读取 / 拖拽 */
+
+  function readFileInto(file, textarea) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { toast('文件太大了（最大 5MB）'); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      textarea.value = String(reader.result || '');
+      if (textarea.id === 'studentInput') refreshStudentPreview();
+      else refreshCampusPreview();
+      toast('已读取 ' + file.name);
+    };
+    reader.onerror = function () { toast('读取文件失败'); };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  /* ------------------------------------------------------------ 表格导入：Excel / CSV */
+
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var s = String(reader.result || '');
+        var i = s.indexOf(',');
+        resolve(i >= 0 ? s.slice(i + 1) : s);
+      };
+      reader.onerror = function () { reject(new Error('读取文件失败')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /** CSV 常见 UTF-8 与 Windows 下的 GBK 两种编码：先按 UTF-8 解，出现替换符就改用 GBK。 */
+  function readFileTextSmart(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var buf = reader.result;
+        var text = '';
+        try { text = new TextDecoder('utf-8').decode(buf); } catch (e) { text = ''; }
+        if (text.indexOf('\ufffd') >= 0) {
+          try {
+            var gbk = new TextDecoder('gbk').decode(buf);
+            if (gbk.indexOf('\ufffd') < 0) text = gbk;
+          } catch (e) { /* 浏览器不支持 gbk 时保持 utf-8 结果 */ }
+        }
+        resolve(String(text || '').replace(/^\ufeff/, ''));
+      };
+      reader.onerror = function () { reject(new Error('读取文件失败')); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function gridHasData(grid) {
+    return grid.some(function (g) {
+      return Object.keys(g).some(function (k) {
+        return k !== 'key' && String(g[k] || '').trim() !== '';
+      });
+    });
+  }
+
+  function fillStudentGridFromText(text) {
+    var parsed = parseTable(text, STUDENT_ALIASES, ['realName', 'className', 'campus', 'username', 'password']);
+    var rows = [];
+    parsed.rows.forEach(function (r) {
+      var hasAny = ['realName', 'className', 'campus', 'username', 'password'].some(function (k) {
+        return String(r[k] || '').trim() !== '';
+      });
+      if (!hasAny) return;
+      rows.push({
+        key: newRowKey('s'),
+        realName: r.realName || '',
+        className: r.className || '',
+        campus: r.campus || '',
+        username: r.username || '',
+        password: r.password || '',
+      });
+    });
+    if (!rows.length) { toast('文件里没有读到学生数据'); return; }
+    state.studentGrid = rows;
+    ensureGridRows();
+    state.lastStudentResult = null;
+    renderStudentResult();
+    renderStudentGrid();
+    toast('已读取 ' + rows.length + ' 行到表格，检查/修改后点「确认导入」');
+    $('#studentGridBody').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function fillCampusGridFromText(text) {
+    var parsed = parseTable(text, CAMPUS_ALIASES, ['name', 'code', 'password']);
+    var rows = [];
+    parsed.rows.forEach(function (r) {
+      var hasAny = ['name', 'code', 'password'].some(function (k) {
+        return String(r[k] || '').trim() !== '';
+      });
+      if (!hasAny) return;
+      rows.push({ key: newRowKey('c'), name: r.name || '', code: r.code || '', password: r.password || '' });
+    });
+    if (!rows.length) { toast('文件里没有读到校区数据'); return; }
+    state.campusGrid = rows;
+    ensureGridRows();
+    state.lastCampusResult = null;
+    renderCampusResult();
+    renderCampusGrid();
+    toast('已读取 ' + rows.length + ' 行到表格，检查/修改后点「确认添加」');
+    $('#campusGridBody').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function loadStudentGridFile(file) {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { toast('文件太大了（最大 8MB）'); return; }
+    var name = String(file.name || '').toLowerCase();
+    if (gridHasData(state.studentGrid) && !window.confirm('导入文件会替换表格里已填的内容，确定继续吗？')) return;
+    if (/\.xlsx$/.test(name)) {
+      toast('正在读取 Excel…');
+      fileToBase64(file)
+        .then(function (b64) {
+          return request('/api/user/parse-file', { method: 'POST', body: { filename: file.name, base64: b64 } });
+        })
+        .then(function (d) { fillStudentGridFromText(d.text || ''); })
+        .catch(handleError);
+      return;
+    }
+    if (/\.xls$/.test(name)) { toast('旧版 .xls 请在 Excel 里另存为 .xlsx 或 CSV 后再导入'); return; }
+    if (!/\.(csv|tsv|txt)$/.test(name)) { toast('只支持 .xlsx / .csv / .tsv / .txt 文件'); return; }
+    readFileTextSmart(file).then(fillStudentGridFromText).catch(handleError);
+  }
+
+  function loadCampusGridFile(file) {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { toast('文件太大了（最大 8MB）'); return; }
+    var name = String(file.name || '').toLowerCase();
+    if (gridHasData(state.campusGrid) && !window.confirm('导入文件会替换表格里已填的内容，确定继续吗？')) return;
+    if (/\.xlsx$/.test(name)) {
+      toast('正在读取 Excel…');
+      fileToBase64(file)
+        .then(function (b64) {
+          return request('/api/user/parse-file', { method: 'POST', body: { filename: file.name, base64: b64 } });
+        })
+        .then(function (d) { fillCampusGridFromText(d.text || ''); })
+        .catch(handleError);
+      return;
+    }
+    if (/\.xls$/.test(name)) { toast('旧版 .xls 请在 Excel 里另存为 .xlsx 或 CSV 后再导入'); return; }
+    if (!/\.(csv|tsv|txt)$/.test(name)) { toast('只支持 .xlsx / .csv / .tsv / .txt 文件'); return; }
+    readFileTextSmart(file).then(fillCampusGridFromText).catch(handleError);
+  }
+
+  function bindFileDrop(dropEl, textarea, fileInput) {
+    ['dragenter', 'dragover'].forEach(function (evt) {
+      dropEl.addEventListener(evt, function (e) { e.preventDefault(); dropEl.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function (evt) {
+      dropEl.addEventListener(evt, function (e) { e.preventDefault(); dropEl.classList.remove('dragover'); });
+    });
+    dropEl.addEventListener('drop', function (e) {
+      var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) readFileInto(file, textarea);
+    });
+    fileInput.addEventListener('change', function () {
+      if (fileInput.files && fileInput.files[0]) readFileInto(fileInput.files[0], textarea);
+      fileInput.value = '';
+    });
+  }
+
+  /* ------------------------------------------------------------ 事件绑定 */
+
+  function bindEvents() {
+    $('#loginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var password = $('#loginPassword').value.trim();
+      var errEl = $('#loginError');
+      errEl.classList.remove('show');
+      if (!password) { errEl.textContent = '请输入管理员口令'; errEl.classList.add('show'); return; }
+      var btn = $('#loginBtn');
+      btn.disabled = true;
+      btn.textContent = '验证中…';
+      request('/api/monitor/login', { method: 'POST', body: { password: password } })
+        .then(function () {
+          $('#loginPassword').value = '';
+          showApp();
+          return loadAll();
+        })
+        .catch(function (err) {
+          errEl.textContent = err.message || '登录失败';
+          errEl.classList.add('show');
+        })
+        .then(function () { btn.disabled = false; btn.textContent = '进入管理'; });
+    });
+
+    $('#logoutBtn').addEventListener('click', function () {
+      request('/api/monitor/logout', { method: 'POST', body: {} }).catch(function () {}).then(function () {
+        state.campuses = [];
+        state.students = [];
+        state.studentsTotal = 0;
+        showLogin();
+      });
+    });
+
+    $('#refreshBtn').addEventListener('click', function () {
+      loadAll().then(function () { toast('已刷新'); }).catch(handleError);
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
+      tab.addEventListener('click', function () {
+        var name = tab.getAttribute('data-tab');
+        state.tab = name;
+        Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
+          t.classList.toggle('active', t === tab);
+        });
+        $('#tab-students').hidden = name !== 'students';
+        $('#tab-campuses').hidden = name !== 'campuses';
+      });
+    });
+
+    /* 学生 */
+    $('#studentInput').addEventListener('input', refreshStudentPreview);
+    $('#defaultCampus').addEventListener('change', function () {
+      renderStudentGrid();
+      refreshStudentPreview();
+    });
+    $('#defaultPassword').addEventListener('input', function () {
+      renderStudentGridValidation();
+      refreshStudentPreview();
+    });
+    $('#studentAddRowBtn').addEventListener('click', function () { addStudentRows(1); });
+    $('#studentAdd5Btn').addEventListener('click', function () { addStudentRows(5); });
+    $('#studentGridClearBtn').addEventListener('click', function () {
+      state.studentGrid = [];
+      ensureGridRows();
+      renderStudentGrid();
+    });
+    $('#studentGridImportBtn').addEventListener('click', importStudentGrid);
+    $('#studentGridFileBtn').addEventListener('click', function () { $('#studentGridFile').click(); });
+    $('#studentGridFile').addEventListener('change', function () {
+      var file = this.files && this.files[0];
+      if (file) loadStudentGridFile(file);
+      this.value = '';
+    });
+    $('#studentGridBody').addEventListener('input', onStudentGridInput);
+    $('#studentGridBody').addEventListener('change', onStudentGridInput);
+    $('#studentGridBody').addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-act="del-student-row"]');
+      if (!btn) return;
+      var tr = btn.closest('tr');
+      var key = tr.getAttribute('data-key');
+      state.studentGrid = state.studentGrid.filter(function (g) { return g.key !== key; });
+      ensureGridRows();
+      renderStudentGrid();
+    });
+    $('#studentImportBtn').addEventListener('click', importStudents);
+    $('#studentSampleBtn').addEventListener('click', function () {
+      $('#studentInput').value = [
+        '姓名,班级,校区码,用户名,密码',
+        '张三,高一(1)班,1234,zhangsan,123456',
+        '李四,高一(2)班,1234,,',
+        '王五,高一(2)班,,wangwu,abc12345',
+      ].join('\n');
+      refreshStudentPreview();
+    });
+    $('#studentClearBtn').addEventListener('click', function () { $('#studentInput').value = ''; refreshStudentPreview(); });
+    $('#studentFileBtn').addEventListener('click', function () { $('#studentFile').click(); });
+    $('#studentSearch').addEventListener('input', function (e) {
+      state.studentQuery = e.target.value;
+      renderStudentList();
+    });
+    $('#studentRows').addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-id');
+      var user = null;
+      state.students.forEach(function (u) { if (u.id === id) user = u; });
+      if (!user) return;
+      var act = btn.getAttribute('data-act');
+      if (act === 'toggle-pw') {
+        state.revealed[id] = !state.revealed[id];
+        renderStudentList();
+      } else if (act === 'copy-pw') {
+        if (!user.hasPassword) { toast('这个账号还没有记录密码'); return; }
+        copyText(user.password).then(function () { toast('密码已复制'); });
+      }
+    });
+    $('#copyCreatedBtn').addEventListener('click', function () {
+      var res = state.lastStudentResult;
+      if (!res || !res.created.length) return;
+      var lines = ['姓名\t班级\t校区\t用户名\t密码'];
+      res.created.forEach(function (c) {
+        lines.push([c.realName, c.className, c.campusName + '(' + c.campusCode + ')', c.username, c.password].join('\t'));
+      });
+      copyText(lines.join('\n')).then(function () { toast('已复制 ' + res.created.length + ' 个账号，可直接粘贴到 Excel'); });
+    });
+    $('#exportCreatedBtn').addEventListener('click', function () {
+      var res = state.lastStudentResult;
+      if (!res || !res.created.length) return;
+      var lines = [['姓名', '班级', '校区', '校区码', '用户名', '密码']];
+      res.created.forEach(function (c) {
+        lines.push([c.realName, c.className, c.campusName, c.campusCode, c.username, c.password]);
+      });
+      downloadCsv('学生账号-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', lines);
+    });
+    $('#refillFailedBtn').addEventListener('click', function () {
+      var res = state.lastStudentResult;
+      if (!res || !res.failed.length) return;
+      var lines = res.failed.map(function (f) { return f.raw; }).filter(function (x) { return x; });
+      if (!lines.length) { toast('失败的行没有可还原的原文'); return; }
+      $('#studentInput').value = lines.join('\n');
+      state.lastStudentResult = null;
+      renderStudentResult();
+      refreshStudentPreview();
+      toast('已把 ' + lines.length + ' 行失败内容放回输入框，修改后重新导入');
+      $('#studentInput').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    /* 校区 */
+    $('#campusInput').addEventListener('input', refreshCampusPreview);
+    $('#campusAddRowBtn').addEventListener('click', function () { addCampusRows(1); });
+    $('#campusAdd5Btn').addEventListener('click', function () { addCampusRows(5); });
+    $('#campusGridClearBtn').addEventListener('click', function () {
+      state.campusGrid = [];
+      ensureGridRows();
+      renderCampusGrid();
+    });
+    $('#campusGridImportBtn').addEventListener('click', importCampusGrid);
+    $('#campusGridFileBtn').addEventListener('click', function () { $('#campusGridFile').click(); });
+    $('#campusGridFile').addEventListener('change', function () {
+      var file = this.files && this.files[0];
+      if (file) loadCampusGridFile(file);
+      this.value = '';
+    });
+    $('#campusGridBody').addEventListener('input', onCampusGridInput);
+    $('#campusGridBody').addEventListener('change', onCampusGridInput);
+    $('#campusGridBody').addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-act="del-campus-row"]');
+      if (!btn) return;
+      var tr = btn.closest('tr');
+      var key = tr.getAttribute('data-key');
+      state.campusGrid = state.campusGrid.filter(function (g) { return g.key !== key; });
+      ensureGridRows();
+      renderCampusGrid();
+    });
+    $('#campusImportBtn').addEventListener('click', importCampuses);
+    $('#campusSampleBtn').addEventListener('click', function () {
+      $('#campusInput').value = ['校区名,校区码,校区密码', '东校区,1001,2001', '西校区,1002,2002'].join('\n');
+      refreshCampusPreview();
+    });
+    $('#campusClearBtn').addEventListener('click', function () { $('#campusInput').value = ''; refreshCampusPreview(); });
+    $('#campusFileBtn').addEventListener('click', function () { $('#campusFile').click(); });
+    $('#campusRefillFailedBtn').addEventListener('click', function () {
+      var res = state.lastCampusResult;
+      if (!res || !res.failed.length) return;
+      var lines = res.failed.map(function (f) { return f.raw; }).filter(function (x) { return x; });
+      if (!lines.length) { toast('失败的行没有可还原的原文'); return; }
+      $('#campusInput').value = lines.join('\n');
+      state.lastCampusResult = null;
+      renderCampusResult();
+      refreshCampusPreview();
+      toast('已把 ' + lines.length + ' 行失败内容放回输入框');
+      $('#campusInput').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    $('#singleCampusAdd').addEventListener('click', function () {
+      var name = $('#singleCampusName').value.trim();
+      var code = $('#singleCampusCode').value.trim();
+      var password = $('#singleCampusPassword').value.trim();
+      if (!name) { toast('请填写校区名'); return; }
+      if (!/^\d{4}$/.test(code)) { toast('校区码需要是 4 位数字'); return; }
+      if (!/^\d{4}$/.test(password)) { toast('校区密码需要是 4 位数字'); return; }
+      var btn = $('#singleCampusAdd');
+      btn.disabled = true;
+      request('/api/user/campuses', { method: 'POST', body: { name: name, code: code, password: password } })
+        .then(function () {
+          $('#singleCampusName').value = '';
+          $('#singleCampusCode').value = '';
+          $('#singleCampusPassword').value = '';
+          toast('校区已添加');
+          return loadAll();
+        })
+        .catch(function (e) {
+          if (e.status === 401) { showLogin(); return; }
+          toast(e.message || '添加失败');
+        })
+        .then(function () { btn.disabled = false; });
+    });
+    $('#campusRows').addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-id');
+      var act = btn.getAttribute('data-act');
+      if (act === 'edit-campus') openEditCampus(id);
+      else if (act === 'delete-campus') askDeleteCampus(id);
+    });
+    $('#editCampusCancel').addEventListener('click', function () { $('#editCampusModal').classList.remove('show'); });
+    $('#editCampusForm').addEventListener('submit', saveEditCampus);
+    $('#moveCampusCancel').addEventListener('click', function () { $('#moveCampusModal').classList.remove('show'); });
+    $('#moveCampusForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var id = state.deletingCampusId;
+      var target = $('#moveCampusTarget').value;
+      if (!id || !target) return;
+      var btn = $('#moveCampusConfirm');
+      btn.disabled = true;
+      request('/api/user/campuses/' + encodeURIComponent(id), { method: 'DELETE', body: { moveTo: target } })
+        .then(function (d) {
+          $('#moveCampusModal').classList.remove('show');
+          toast('已转移 ' + (d.moved || 0) + ' 名学生并删除校区');
+          return loadAll();
+        })
+        .catch(function (e) { handleError(e); })
+        .then(function () { btn.disabled = false; });
+    });
+
+    bindFileDrop($('#studentDrop'), $('#studentInput'), $('#studentFile'));
+    bindFileDrop($('#campusDrop'), $('#campusInput'), $('#campusFile'));
+  }
+
+  /* ------------------------------------------------------------ 启动 */
+
+  function boot() {
+    bindEvents();
+    loadAll().then(showApp).catch(function (e) {
+      showLogin();
+      if (e && e.status !== 401) toast((e && e.message) || '加载失败');
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

@@ -29,6 +29,8 @@ if (path.resolve(DATA_DIR) === path.resolve(PROJECT_DATA)) {
 
 const MONITOR_PASSWORD = 'e2e-monitor-pass';
 const PASS = 'Aa123456';
+const CAMPUS_CODE = '1234';
+const CAMPUS_PASSWORD = '5678';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const THUMB = 'data:image/jpeg;base64,' + Buffer.from('fake-thumb-jpeg-for-e2e').toString('base64');
 
@@ -140,6 +142,8 @@ async function startServer() {
     PORT: String(port),
     HOST: '127.0.0.1',
     MONITOR_PASSWORD,
+    CAMPUS_CODE,
+    CAMPUS_PASSWORD,
     WX_APPID: '',
     WX_SECRET: '',
   });
@@ -176,7 +180,10 @@ function stopServer() {
 const users = {};
 
 async function register(key, payload) {
-  const r = await post('/api/register', { body: Object.assign({ password: PASS, password2: PASS }, payload), headers: { 'x-client': 'miniprogram' } });
+  const r = await post('/api/register', {
+    body: Object.assign({ password: PASS, password2: PASS, campusCode: CAMPUS_CODE, campusPassword: CAMPUS_PASSWORD }, payload),
+    headers: { 'x-client': 'miniprogram' },
+  });
   ok(r.status === 201, key + ' 注册失败：' + r.status + ' ' + JSON.stringify(r.data));
   users[key] = { id: r.data.user.id, token: r.data.sessionToken, username: payload.username };
   return users[key];
@@ -278,6 +285,21 @@ async function main() {
     eq(r.status, 400);
   });
 
+  await t('注册校验：缺校区码 400', async () => {
+    const r = await post('/api/register', { body: { realName: '张三', username: 'e2e_x5', className: '1 班', password: PASS, password2: PASS, campusPassword: CAMPUS_PASSWORD } });
+    eq(r.status, 400);
+  });
+
+  await t('注册校验：校区码不是 4 位数字 400', async () => {
+    const r = await post('/api/register', { body: { realName: '张三', username: 'e2e_x6', className: '1 班', password: PASS, password2: PASS, campusCode: '12a', campusPassword: CAMPUS_PASSWORD } });
+    eq(r.status, 400);
+  });
+
+  await t('注册校验：校区码或校区密码错误 403', async () => {
+    const r = await post('/api/register', { body: { realName: '张三', username: 'e2e_x7', className: '1 班', password: PASS, password2: PASS, campusCode: CAMPUS_CODE, campusPassword: '0000' } });
+    eq(r.status, 403);
+  });
+
   await t('注册成功（卖家，小程序模式下发 sessionToken）', async () => {
     const u = await register('seller', { realName: '测试卖家', username: 'e2e_seller', className: '计算机 2301' });
     ok(u.token && u.token.length > 20, '应下发 sessionToken');
@@ -285,7 +307,7 @@ async function main() {
   });
 
   await t('重复用户名 409', async () => {
-    const r = await post('/api/register', { body: { realName: '测试卖家', username: 'E2E_SELLER', className: '计算机 2301', password: PASS, password2: PASS } });
+    const r = await post('/api/register', { body: { realName: '测试卖家', username: 'E2E_SELLER', className: '计算机 2301', password: PASS, password2: PASS, campusCode: CAMPUS_CODE, campusPassword: CAMPUS_PASSWORD } });
     eq(r.status, 409);
   });
 
@@ -1008,6 +1030,36 @@ async function main() {
     eq(r.data.settings.configured, false);
   });
 
+  await t('校区码配置：读取 / 格式校验 / 保存', async () => {
+    let r = await get('/api/monitor/settings', { monitorToken });
+    eq(r.status, 200);
+    eq(r.data.campusCode, CAMPUS_CODE);
+    eq(r.data.campusPassword, CAMPUS_PASSWORD);
+
+    r = await post('/api/monitor/settings', { body: { campusCode: '12' }, monitorToken });
+    eq(r.status, 400);
+    r = await post('/api/monitor/settings', { body: { campusPassword: 'abcd' }, monitorToken });
+    eq(r.status, 400);
+
+    r = await post('/api/monitor/settings', { body: { campusCode: '4321', campusPassword: '8765' }, monitorToken });
+    eq(r.status, 200);
+    eq(r.data.settings.campusCode, '4321');
+    eq(r.data.settings.campusPassword, '8765');
+
+    // 旧校区码立刻失效，新校区码可以注册
+    const oldCode = await post('/api/register', { body: { realName: '校区测试', username: 'e2e_old_code', className: '测试 2301', password: PASS, password2: PASS, campusCode: CAMPUS_CODE, campusPassword: CAMPUS_PASSWORD } });
+    eq(oldCode.status, 403);
+    const newCode = await post('/api/register', { body: { realName: '校区测试', username: 'e2e_new_code', className: '测试 2301', password: PASS, password2: PASS, campusCode: '4321', campusPassword: '8765' }, headers: { 'x-client': 'miniprogram' } });
+    eq(newCode.status, 201);
+    const users = await get('/api/monitor/users', { monitorToken });
+    eq(users.data.users.find((u) => u.username === 'e2e_new_code').campusCode, '4321');
+
+    // 恢复默认校区码，后面的注册用例继续用默认值
+    r = await post('/api/monitor/settings', { body: { campusCode: CAMPUS_CODE, campusPassword: CAMPUS_PASSWORD }, monitorToken });
+    eq(r.status, 200);
+    eq(r.data.settings.campusCode, CAMPUS_CODE);
+  });
+
   await t('清除数据：参数校验', async () => {
     let r = await post('/api/monitor/clear-data', { body: { confirm: '清除' }, monitorToken });
     eq(r.status, 400);
@@ -1123,6 +1175,189 @@ async function main() {
     const first = await get('/api/feed?sort=price-asc&size=4');
     const mismatch = await get('/api/feed?sort=price-desc&size=4&cursor=' + encodeURIComponent(first.data.nextCursor));
     eq(mismatch.status, 400, '换了排序还用旧游标应 400');
+  });
+
+  /* ---------------- 12. 学生 / 校区批量管理（/user） ---------------- */
+  group('12. 学生 / 校区批量管理');
+
+  await t('/user 页面可访问且需要管理员会话访问接口', async () => {
+    const page = await get('/user');
+    eq(page.status, 200);
+    ok(String(page.data).includes('学生 / 校区管理'), '/user 页面内容不对');
+    const r = await get('/api/user/campuses');
+    eq(r.status, 401);
+    const r2 = await post('/api/user/students/batch', { body: { rows: [] } });
+    eq(r2.status, 401);
+  });
+
+  await t('校区列表：老的单校区自动迁移成「默认校区」', async () => {
+    const r = await get('/api/user/campuses', { monitorToken });
+    eq(r.status, 200);
+    const def = r.data.campuses.find((c) => c.legacy);
+    ok(def, '应有默认校区');
+    eq(def.code, CAMPUS_CODE);
+    eq(def.password, CAMPUS_PASSWORD);
+    ok(def.students >= 1, '默认校区应已有注册学生');
+  });
+
+  await t('批量添加校区：合法行入库，重复码 / 格式错误单独报错', async () => {
+    let r = await post('/api/user/campuses', { body: { name: '坏校区', code: '12', password: '3001' }, monitorToken });
+    eq(r.status, 400);
+    r = await post('/api/user/campuses/batch', {
+      body: {
+        rows: [
+          { name: '东校区', code: '2001', password: '3001' },
+          { name: '', code: '2002', password: '3002' },
+          { name: '重复码校区', code: '2001', password: '9999' },
+          { name: '坏码校区', code: '12', password: '3003' },
+          { name: '西校区', code: '2003', password: '3003' },
+        ],
+      },
+      monitorToken,
+    });
+    eq(r.status, 200);
+    eq(r.data.created.length, 3);
+    eq(r.data.failed.length, 2);
+    eq(r.data.created.find((c) => c.code === '2002').name, '校区2002', '校区名留空应自动生成');
+    eq(r.data.failed[0].code, '2001');
+    const list = await get('/api/user/campuses', { monitorToken });
+    eq(list.data.campuses.length, 4);
+  });
+
+  await t('多校区注册：新校区码 + 校区密码核验通过并记录所属校区', async () => {
+    const r = await post('/api/register', {
+      body: { realName: '东校区同学', username: 'e2e_east', className: '高一(1)班', password: PASS, password2: PASS, campusCode: '2001', campusPassword: '3001' },
+      headers: { 'x-client': 'miniprogram' },
+    });
+    eq(r.status, 201);
+    const bad = await post('/api/register', {
+      body: { realName: '东校区同学2', username: 'e2e_east2', className: '高一(1)班', password: PASS, password2: PASS, campusCode: '2001', campusPassword: '9999' },
+    });
+    eq(bad.status, 403);
+    const s = await get('/api/user/students?q=e2e_east', { monitorToken });
+    const u = s.data.students.find((x) => x.username === 'e2e_east');
+    ok(u, '应能查到新注册学生');
+    eq(u.campusCode, '2001');
+    eq(u.campusName, '东校区');
+  });
+
+  await t('批量添加学生：自动用户名 / 默认密码 / 逐行报错', async () => {
+    let r = await post('/api/user/students/batch', { body: { rows: [] }, monitorToken });
+    eq(r.status, 400);
+    r = await post('/api/user/students/batch', {
+      body: {
+        defaultPassword: 'InitPass1',
+        rows: [
+          { realName: '批量甲', className: '高一(1)班', campus: '2001' },
+          { realName: '批量乙', className: '高一(1)班', campus: '2002', username: 'e2e_batch_b', password: 'BatchPass1' },
+          { realName: '批量丙', className: '高一(2)班', campus: '2001', username: 'e2e_batch_b', password: 'BatchPass1' },
+          { realName: '批量丁', className: '高一(2)班', campus: '9999' },
+          { realName: '批', className: '高一(2)班', campus: '2001' },
+          { realName: '批量戊', className: '高一(3)班' },
+        ],
+      },
+      monitorToken,
+    });
+    eq(r.status, 200);
+    eq(r.data.created.length, 2);
+    eq(r.data.failed.length, 4);
+    const auto = r.data.created.find((c) => c.realName === '批量甲');
+    ok(/^stu\d{4,}$/.test(auto.username), '应自动生成 stu0001 形式的用户名');
+    eq(auto.password, 'InitPass1');
+    eq(auto.campusName, '东校区');
+    const explicit = r.data.created.find((c) => c.realName === '批量乙');
+    eq(explicit.username, 'e2e_batch_b');
+    eq(explicit.password, 'BatchPass1');
+    ok(r.data.failed.some((f) => /已存在/.test(f.error)), '重复用户名应报错');
+    ok(r.data.failed.some((f) => /校区不存在/.test(f.error)), '未知校区应报错');
+    ok(r.data.failed.some((f) => /姓名/.test(f.error)), '姓名太短应报错');
+    ok(r.data.failed.some((f) => /缺少校区/.test(f.error)), '缺校区应报错');
+
+    const login = await post('/api/login', { body: { username: 'e2e_batch_b', password: 'BatchPass1' }, headers: { 'x-client': 'miniprogram' } });
+    eq(login.status, 200, '批量添加的学生应能正常登录');
+  });
+
+  await t('批量添加学生：默认校区兜底 + 默认密码生效', async () => {
+    const r = await post('/api/user/students/batch', {
+      body: { defaultCampusCode: '2003', rows: [{ realName: '默认校区生', className: '高二(1)班' }] },
+      monitorToken,
+    });
+    eq(r.status, 200);
+    eq(r.data.created.length, 1);
+    eq(r.data.created[0].campusCode, '2003');
+    eq(r.data.created[0].password, '123456');
+    const s = await get('/api/user/students?q=默认校区生', { monitorToken });
+    eq(s.data.students[0].campusName, '西校区');
+  });
+
+  await t('修改校区：学生校区快照同步、旧校区码失效', async () => {
+    const list = await get('/api/user/campuses', { monitorToken });
+    const east = list.data.campuses.find((c) => c.code === '2001');
+    let r = await patch('/api/user/campuses/' + east.id, { body: { name: '东校区（新）', code: '2011', password: '3011' }, monitorToken });
+    eq(r.status, 200);
+    ok(r.data.updatedStudents >= 2, '应同步到该校区学生');
+    r = await patch('/api/user/campuses/' + east.id, { body: { code: '2002' }, monitorToken });
+    eq(r.status, 409, '改成已被占用的校区码应 409');
+    const s = await get('/api/user/students?q=' + encodeURIComponent('批量甲'), { monitorToken });
+    eq(s.data.students[0].campusCode, '2011');
+    eq(s.data.students[0].campusName, '东校区（新）');
+    const bad = await post('/api/register', {
+      body: { realName: '旧码同学', username: 'e2e_oldcampus', className: '高一(1)班', password: PASS, password2: PASS, campusCode: '2001', campusPassword: '3001' },
+    });
+    eq(bad.status, 403, '旧校区码应失效');
+  });
+
+  await t('删除校区：有学生时必须指定转移目标，转移后学生保留', async () => {
+    const list = await get('/api/user/campuses', { monitorToken });
+    const east = list.data.campuses.find((c) => c.code === '2011');
+    const west = list.data.campuses.find((c) => c.code === '2003');
+    let r = await del('/api/user/campuses/' + east.id, { body: {}, monitorToken });
+    eq(r.status, 409, '有学生且没给 moveTo 应拒绝');
+    r = await del('/api/user/campuses/' + east.id, { body: { moveTo: west.id }, monitorToken });
+    eq(r.status, 200);
+    ok(r.data.moved >= 2, '应转移学生');
+    const s = await get('/api/user/students?q=' + encodeURIComponent('批量甲'), { monitorToken });
+    eq(s.data.students[0].campusCode, '2003');
+    eq(s.data.students[0].campusName, '西校区');
+    // 没有学生的校区可直接删除
+    const created = await post('/api/user/campuses', { body: { name: '临时校区', code: '2099', password: '3099' }, monitorToken });
+    eq(created.status, 201);
+    r = await del('/api/user/campuses/' + created.data.campus.id, { body: {}, monitorToken });
+    eq(r.status, 200);
+  });
+
+  await t('/user 修改默认校区后 /admin 的校区核验同步更新', async () => {
+    const list = await get('/api/user/campuses', { monitorToken });
+    const def = list.data.campuses.find((c) => c.legacy);
+    let r = await patch('/api/user/campuses/' + def.id, { body: { code: '4321' }, monitorToken });
+    eq(r.status, 200);
+    let s = await get('/api/monitor/settings', { monitorToken });
+    eq(s.data.campusCode, '4321');
+    r = await patch('/api/user/campuses/' + def.id, { body: { code: CAMPUS_CODE }, monitorToken });
+    eq(r.status, 200);
+    s = await get('/api/monitor/settings', { monitorToken });
+    eq(s.data.campusCode, CAMPUS_CODE);
+  });
+
+  await t('导入 Excel(.xlsx)：服务端解析成 TSV', async () => {
+    const buf = fs.readFileSync(path.join(__dirname, 'fixtures', 'students.xlsx'));
+    const r = await post('/api/user/parse-file', {
+      body: { filename: '学生名单.xlsx', base64: buf.toString('base64') },
+      monitorToken,
+    });
+    eq(r.status, 200);
+    ok(r.data.text.indexOf('姓名\t班级\t校区码\t用户名\t密码') === 0, '应保留表头：' + JSON.stringify(r.data.text));
+    ok(r.data.text.indexOf('张三\t高一(1)班\t1001\tzhangsan\t123456') >= 0, '应读到张三这一行');
+    ok(r.data.text.indexOf('王 五\t高一(3)班\t1002\twangwu\tabc12345') >= 0, '应读到带空格的姓名');
+  });
+
+  await t('导入文件：旧版 .xls / 非法内容给出 400', async () => {
+    let r = await post('/api/user/parse-file', { body: { filename: '旧名单.xls', base64: Buffer.from('abc').toString('base64') }, monitorToken });
+    eq(r.status, 400);
+    r = await post('/api/user/parse-file', { body: { filename: '假.xlsx', base64: Buffer.from('not a zip').toString('base64') }, monitorToken });
+    eq(r.status, 400);
+    r = await post('/api/user/parse-file', { body: { filename: '空.csv', base64: '' }, monitorToken });
+    eq(r.status, 400);
   });
 }
 

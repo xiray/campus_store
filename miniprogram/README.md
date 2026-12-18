@@ -66,8 +66,9 @@
 - **同学主页**：在售闲置、卖出/买到/评价统计、全部交易评价。
 - **收藏 / 通知 / 私信 / 信誉排行榜 / 使用指南**。
 - **微信登录**：登录页「微信一键登录」，第一次使用需绑定已有账号或注册新账号，之后同一微信可直接进入；一个微信只对应一个账号。
+- **校区核验**：注册页需要填写 4 位校区码和 4 位校区密码，服务端按校区列表核验通过后才能创建账号（默认校区 `1234` / `5678`，管理员可在后台修改）；登录和已注册账号不受影响。管理端 <http://localhost:3000/user> 支持批量添加校区和学生。
 - **语音消息**：聊天页长按输入框（或输入框左下角的话筒按钮）录音，松开发送语音，上滑取消；点语音气泡播放，再点停止。用小程序原生录音，不需要任何插件。
-- **管理后台**：我的 → 管理后台，输入管理员口令（默认 `sasu123456`，即服务端 `MONITOR_PASSWORD`）后，可查看全部账号的明文密码、搜索账号、一键显示/复制密码、重置密码（重置后该账号登录态失效），查看账号/商品/待处理/订单/在线概览，并在「AI 配置」里修改 API Key、Base URL 和模型（保存后立即生效）。管理员口令只用于这一页，和普通账号登录无关；登录态是单独的 `mp_admin_token`（`x-monitor-token` 头，12 小时有效）。
+- **管理后台**：我的 → 管理后台，输入管理员口令（默认 `sasu123456`，即服务端 `MONITOR_PASSWORD`）后，可查看全部账号的明文密码、搜索账号、一键显示/复制密码、重置密码（重置后该账号登录态失效），查看账号/商品/待处理/订单/在线概览，并在「AI 配置」里修改 API Key、Base URL 和模型，在「校区核验」里修改注册用的校区码和校区密码（保存后立即生效）。管理员口令只用于这一页，和普通账号登录无关；登录态是单独的 `mp_admin_token`（`x-monitor-token` 头，12 小时有效）。
 - **外观**：原网页版同一套米色纸感 + 墨绿强调色设计，支持深色模式（我的 → 深色模式），所有页面同步。
 - **登录态**：小程序不自动携带 Cookie，改为 `x-session-token` 头；`保持登录` 对应 30 天 token 有效期。
 - **动态 UI**：按钮按下 92% 弹簧回弹；深色模式从点击位置液态扩散换肤；商品卡片按住时光晕跟随手指并轻微浮起；申请/审批/下架/发布使用滑动确认；提交申请后缩略图飞向「我的申请」。
@@ -115,14 +116,14 @@ miniprogram/
 
 本次改动都在 `server.js`，向后兼容网页端：
 
-- 登录 / 注册：当请求头带 `x-client: miniprogram` 时，响应额外包含 `sessionToken`；网页端仍只下发 HttpOnly `sid` Cookie。
+- 登录 / 注册：当请求头带 `x-client: miniprogram` 时，响应额外包含 `sessionToken`；网页端仍只下发 HttpOnly `sid` Cookie。注册（含微信绑定注册）必须额外带 `campusCode` 和 `campusPassword`（各 4 位数字），核验不通过返回 403。
 - 会话识别：`sessionOf()` 依次尝试 Cookie `sid`、`x-session-token` 头、`Authorization: Bearer <token>`。
 - 退出登录：同样支持上述三种令牌来源。
 - 微信登录：`GET /api/wechat/status` 返回是否已配置；`POST /api/wechat/login` 用 `{ code, remember }` 换 openid，已绑定时直接返回 `sessionToken`，未绑定时返回 `{ needBind: true, bindToken }`；`POST /api/wechat/bind` 用 `{ bindToken, mode: "login" | "register", ... }` 绑定已有账号或注册并绑定。
 - 图片：小程序把压缩后的图片读成 base64 data URL，同时用离屏 canvas 生成一张最长边 360px 的 JPEG 缩略图，一起走 `POST /api/upload`（`{ image, thumb }`）；服务端保存原图（png/jpg/webp）和 `<原图名>.thumb.jpg`，列表接口用 `coverThumb` / `thumbs` 下发缩略图，老图或低版本基础库自动回退原图。生成失败不影响上传。
 - 集市列表：`GET /api/feed` 返回 `nextCursor`，下一页带 `cursor=<nextCursor>`（同一筛选条件下的签名，换筛选会 400）；响应仍兼容老的 `page` 参数。小程序端按游标追加并做 id 去重。
 - AI：沿用 `POST /api/ai/describe`，返回 `title` / `price` / `description` 三项；未配置 Key 时返回简短的模板信息。
-- AI 配置：管理后台用 `GET/POST /api/monitor/settings` 读取/更新，POST 接受 `{ apiKey, baseUrl, model }`，`{ clearKey: true }` 清除 Key；Base URL 必须以 `http://` 或 `https://` 开头。
+- 管理配置：管理后台用 `GET/POST /api/monitor/settings` 读取/更新，POST 接受 `{ apiKey, baseUrl, model, campusCode, campusPassword }`，`{ clearKey: true }` 清除 Key；Base URL 必须以 `http://` 或 `https://` 开头，校区码和校区密码必须是 4 位数字。
 - 售前咨询：`GET/POST /api/chat/item/:itemId`，按「商品 + 买家」形成会话；卖家查看时需带 `?peer=<buyerId>`。
 - 订单：`POST /api/orders/:id/confirm` 确认面交完成，`POST /api/orders/:id/cancel` 取消并把库存加回；只有 `completed` 订单能评分（`POST /api/orders/:id/rate`）。同意申请时订单会带 `expiresAt`（默认 72 小时后），超过时限未确认面交会由服务端自动取消、退回库存并通知买卖双方；「我的购买」「我的生意」会显示确认截止时间。
 - 语音消息：`POST /api/chat/:orderId` 或 `POST /api/chat/item/:itemId` 额外接受 `{ audio: "data:audio/mpeg;base64,...", duration }`，服务端存到 `data/uploads/` 并返回 `audio` / `duration` 字段（`GET` 时一起下发）。
@@ -130,6 +131,7 @@ miniprogram/
 - 编辑商品：`PUT /api/items/:id`（服务端同时接受 `PATCH`，卖家本人），支持改价、补货、换图、改描述。
 - 同学主页：`GET /api/users/:id`，返回在售商品、卖出/买到统计和交易评价。
 - 管理后台：`POST /api/monitor/login` 带 `x-client: miniprogram` 时响应额外返回 `monitorToken`；之后用 `x-monitor-token` 头访问 `GET /api/monitor/users`、`GET /api/monitor/overview`、`GET/POST /api/monitor/settings`、`POST /api/monitor/users/:id/password`，退出用 `POST /api/monitor/logout`。网页版后台仍用 `mnt` Cookie，两种方式共用同一套管理员会话。
+- 学生 / 校区批量管理（网页 `/user`，需管理员会话）：`GET/POST /api/user/campuses`、`POST /api/user/campuses/batch`、`PATCH/DELETE /api/user/campuses/:id`、`GET /api/user/students?q=`、`POST /api/user/students/batch`；`/api/monitor/users` 额外返回每位学生的 `campusId / campusCode / campusName`。
 
 ## 已知限制
 

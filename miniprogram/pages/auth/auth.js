@@ -21,6 +21,8 @@ Page({
     // 注册
     realName: '',
     className: '',
+    campusCode: '',
+    campusPassword: '',
     regUsername: '',
     regPassword: '',
     regPassword2: '',
@@ -132,6 +134,8 @@ Page({
     if (isReg) {
       if ((this.data.realName || '').trim().length < 2) return this.setError('请填写真实姓名（至少 2 个字）');
       if (!(this.data.className || '').trim()) return this.setError('请填写班级');
+      if (!/^\d{4}$/.test(String(this.data.campusCode || '').trim())) return this.setError('请输入 4 位数字校区码');
+      if (!/^\d{4}$/.test(String(this.data.campusPassword || '').trim())) return this.setError('请输入 4 位数字校区密码');
       if (password.length < 6) return this.setError('密码至少 6 位');
       if (password !== this.data.regPassword2) return this.setError('两次输入的密码不一致');
     }
@@ -143,6 +147,8 @@ Page({
             realName: this.data.realName.trim(),
             username,
             className: this.data.className.trim(),
+            campusCode: String(this.data.campusCode).trim(),
+            campusPassword: String(this.data.campusPassword).trim(),
             password,
             password2: this.data.regPassword2,
           }

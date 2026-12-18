@@ -65,6 +65,8 @@ async function startServer(dataDir, extraEnv) {
     WX_APPID: '',
     WX_SECRET: '',
     MONITOR_PASSWORD: 'extra-monitor-pass',
+    CAMPUS_CODE: '1234',
+    CAMPUS_PASSWORD: '5678',
   }, extraEnv || {});
   const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
@@ -173,7 +175,7 @@ async function call(base, method, p, opts = {}) {
 
   const reg = async (username, realName) => {
     const r = await call(base, 'POST', '/api/register', {
-      body: { username, realName, className: '测试 2301', password: 'Aa123456', password2: 'Aa123456' },
+      body: { username, realName, className: '测试 2301', password: 'Aa123456', password2: 'Aa123456', campusCode: '1234', campusPassword: '5678' },
       headers: { 'x-client': 'miniprogram' },
     });
     ok(r.status === 201, '注册失败 ' + r.status + ' ' + JSON.stringify(r.data));

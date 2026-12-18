@@ -16,7 +16,7 @@ const {
 } = require('./lib/http');
 const {
   SESSION_TTL, REMEMBER_TTL, MONITOR_PASSWORD, MONITOR_SESSIONS,
-  hashPassword, verifyPassword, backfillPasswordPlain,
+  hashPassword, verifyPassword, verifyCampus, backfillPasswordPlain,
   sessionTokenOf, isMiniProgram, createSession, sessionOf, requireUser,
   monitorOf, requireMonitor,
 } = require('./lib/auth');
@@ -33,6 +33,8 @@ const { assertListingAllowed, aiDescribe } = require('./lib/ai');
 const { feedQuery } = require('./lib/feed');
 const { ttlFromEnv, releaseStock, expireOrders } = require('./lib/orders');
 const wechat = require('./lib/wechat');
+const userService = require('./lib/user-service');
+const campuses = require('./lib/campuses');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -90,6 +92,13 @@ async function api(req, res, url) {
   const p = url.pathname.replace(/\/+$/, '') || '/api';
   const method = req.method;
 
+  /** 注册（含微信绑定注册）前核验校区码：格式不对 400，核验不通过 403；通过后返回匹配的校区。 */
+  function assertCampusVerified(body) {
+    const r = verifyCampus(db().settings, body, db().campuses);
+    if (!r.ok) throw new HttpError(r.status, r.error);
+    return r.campus;
+  }
+
   /* ---------- 公共 ---------- */
   // 存活探针：进程还在跑就 200，不依赖任何外部资源
   if (p === '/api/health/live' && method === 'GET') {
@@ -115,6 +124,7 @@ async function api(req, res, url) {
     if (password.length < 6) throw new HttpError(400, '密码至少 6 位');
     if (password !== password2) throw new HttpError(400, '两次输入的密码不一致');
     if (!className) throw new HttpError(400, '请填写班级');
+    const campus = assertCampusVerified(body);
     if (db().users.some((u) => u.username.toLowerCase() === username.toLowerCase()))
       throw new HttpError(409, '这个用户名已经被注册了');
 
@@ -125,6 +135,9 @@ async function api(req, res, url) {
       username,
       realName,
       className,
+      campusId: campus.id || '',
+      campusCode: String(campus.code || body.campusCode),
+      campusName: campus.name || '',
       salt,
       passwordHash: hashPassword(password, salt),
       // 管理员后台需要展示明文密码，这里额外保存一份；仅用于校园演示项目
@@ -231,6 +244,7 @@ async function api(req, res, url) {
       if (password.length < 6) throw new HttpError(400, '密码至少 6 位');
       if (password !== password2) throw new HttpError(400, '两次输入的密码不一致');
       if (!className) throw new HttpError(400, '请填写班级');
+      const campus = assertCampusVerified(body);
       if (db().users.some((u) => u.username.toLowerCase() === username.toLowerCase())) throw new HttpError(409, '这个用户名已经被注册了');
       if (wechat.findUserByOpenId(ticket.openid)) throw new HttpError(409, '这个微信已经绑定其他账号');
 
@@ -241,6 +255,9 @@ async function api(req, res, url) {
         username,
         realName,
         className,
+        campusId: campus.id || '',
+        campusCode: String(campus.code || body.campusCode),
+        campusName: campus.name || '',
         salt,
         passwordHash: hashPassword(password, salt),
         // 管理员后台需要展示明文密码，这里额外保存一份；仅用于校园演示项目
@@ -1067,6 +1084,8 @@ async function api(req, res, url) {
         baseUrl: settings.baseUrl,
         model: settings.model,
         configured: !!settings.apiKey,
+        campusCode: (campuses.legacyCampus() || {}).code || settings.campusCode,
+        campusPassword: (campuses.legacyCampus() || {}).password || settings.campusPassword,
       },
     });
   }
@@ -1089,20 +1108,26 @@ async function api(req, res, url) {
         .filter((s) => s.expires > now && now - (s.lastSeen || 0) < 15 * 60 * 1000)
         .map((s) => s.userId)
     );
-    const users = db().users.map((u) => ({
-      id: u.id,
-      username: u.username,
-      realName: u.realName,
-      className: u.className,
-      color: u.color,
-      createdAt: u.createdAt,
-      password: u.passwordPlain || '',
-      hasPassword: !!u.passwordPlain,
-      online: activeUsers.has(u.id),
-      items: db().items.filter((i) => i.sellerId === u.id).length,
-      orders: db().orders.filter((o) => o.buyerId === u.id || o.sellerId === u.id).length,
-      lastLogin: lastLogin.get(u.username) || null,
-    }));
+    const users = db().users.map((u) => {
+      const campus = campuses.campusOfUser(u);
+      return {
+        id: u.id,
+        username: u.username,
+        realName: u.realName,
+        className: u.className,
+        campusId: campus ? campus.id : u.campusId || '',
+        campusCode: campus ? campus.code : u.campusCode || '',
+        campusName: campus ? campus.name : u.campusName || '',
+        color: u.color,
+        createdAt: u.createdAt,
+        password: u.passwordPlain || '',
+        hasPassword: !!u.passwordPlain,
+        online: activeUsers.has(u.id),
+        items: db().items.filter((i) => i.sellerId === u.id).length,
+        orders: db().orders.filter((o) => o.buyerId === u.id || o.sellerId === u.id).length,
+        lastLogin: lastLogin.get(u.username) || null,
+      };
+    });
     users.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     return json(res, 200, { users, total: users.length, online: activeUsers.size });
   }
@@ -1203,12 +1228,15 @@ async function api(req, res, url) {
   if (p === '/api/monitor/settings' && method === 'GET') {
     requireMonitor(req);
     const s = db().settings;
+    const legacy = campuses.legacyCampus() || {};
     return json(res, 200, {
       apiKey: '',
       apiKeyMasked: maskKey(s.apiKey),
       baseUrl: s.baseUrl,
       model: s.model,
       configured: !!s.apiKey,
+      campusCode: legacy.code || s.campusCode,
+      campusPassword: legacy.password || s.campusPassword,
     });
   }
 
@@ -1222,6 +1250,17 @@ async function api(req, res, url) {
       nextBaseUrl = body.baseUrl.trim().replace(/\/+$/, '');
       if (!/^https?:\/\/[^\s/]+/i.test(nextBaseUrl)) throw new HttpError(400, 'Base URL 需要以 http:// 或 https:// 开头');
     }
+    // 校区核验配置：4 位数字校区码 + 4 位数字校区密码，必须一起校验通过后才写入
+    let nextCampusCode = null;
+    let nextCampusPassword = null;
+    if (body.campusCode !== undefined) {
+      nextCampusCode = String(body.campusCode);
+      if (!/^\d{4}$/.test(nextCampusCode)) throw new HttpError(400, '校区码需要是 4 位数字');
+    }
+    if (body.campusPassword !== undefined) {
+      nextCampusPassword = String(body.campusPassword);
+      if (!/^\d{4}$/.test(nextCampusPassword)) throw new HttpError(400, '校区密码需要是 4 位数字');
+    }
     if (body.clearKey) {
       s.apiKey = '';
     } else if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
@@ -1229,8 +1268,22 @@ async function api(req, res, url) {
     }
     if (nextBaseUrl) s.baseUrl = nextBaseUrl;
     if (typeof body.model === 'string' && body.model.trim()) s.model = str(body.model, 80);
+    // 这里编辑的是「默认校区」，同步到 campuses 集合
+    const legacy = campuses.legacyCampus();
+    let campusChanged = false;
+    if (legacy) {
+      if (nextCampusCode !== null && nextCampusCode !== legacy.code) {
+        legacy.code = nextCampusCode;
+        campusChanged = true;
+      }
+      if (nextCampusPassword !== null && nextCampusPassword !== legacy.password) {
+        legacy.password = nextCampusPassword;
+        campusChanged = true;
+      }
+      if (legacy.legacy) campuses.syncLegacyPair(legacy);
+    }
     store.save();
-    pushLog('settings', 'monitor', '更新了 DeepSeek API 配置');
+    pushLog('settings', 'monitor', campusChanged ? '更新了校区核验配置' : '更新了 DeepSeek API 配置');
     return json(res, 200, {
       ok: true,
       settings: {
@@ -1239,9 +1292,14 @@ async function api(req, res, url) {
         baseUrl: s.baseUrl,
         model: s.model,
         configured: !!s.apiKey,
+        campusCode: legacy ? legacy.code : s.campusCode,
+        campusPassword: legacy ? legacy.password : s.campusPassword,
       },
     });
   }
+
+  /* ---------- 学生 / 校区批量管理（/user 页面） ---------- */
+  if (p.startsWith('/api/user/')) return userService.handle(req, res, url, p);
 
   throw new HttpError(404, '接口不存在');
 }
@@ -1311,6 +1369,7 @@ const server = http.createServer(async (req, res) => {
         return res.end();
       }
       if (pathname === '/admin' || pathname === '/admin/') return servePublic(res, 'admin.html');
+      if (pathname === '/user' || pathname === '/user/') return servePublic(res, 'user.html');
       if (pathname === '/intro' || pathname === '/intro/') return servePublic(res, 'intro.html');
 
       if (pathname.startsWith('/uploads/')) {
@@ -1375,6 +1434,7 @@ const orderTimer = setInterval(() => {
 server.listen(PORT, HOST, () => {
   console.log(`\n  拾集 · 校园二手集市 API`);
   console.log(`  ➜  状态页  http://localhost:${PORT}/`);
+  console.log(`  ➜  学生/校区管理  http://localhost:${PORT}/user`);
   console.log(`  ➜  接口    http://localhost:${PORT}/api/health`);
   console.log(`  ➜  小程序  ${path.join(store.ROOT, 'miniprogram')}`);
   console.log(`  ➜  数据    ${store.DB_FILE}\n`);

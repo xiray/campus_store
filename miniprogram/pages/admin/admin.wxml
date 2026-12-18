@@ -136,6 +136,47 @@
         </view>
       </view>
 
+      <!-- 校区核验配置 -->
+      <view class="card ai-card">
+        <view class="ai-head">
+          <view class="grow">
+            <view class="ai-title">校区核验</view>
+            <view class="ai-sub">注册时必须输入 4 位校区码和 4 位校区密码，保存后立即生效</view>
+          </view>
+        </view>
+        <view class="ai-body">
+          <view class="field">
+            <view class="label">校区码</view>
+            <input
+              class="input"
+              type="number"
+              maxlength="4"
+              value="{{campusCode}}"
+              placeholder="4 位数字"
+              placeholder-class="input-placeholder"
+              bindinput="onCampusCode"
+            />
+          </view>
+          <view class="field">
+            <view class="label">校区密码</view>
+            <input
+              class="input"
+              password
+              type="text"
+              maxlength="4"
+              value="{{campusPassword}}"
+              placeholder="4 位数字"
+              placeholder-class="input-placeholder"
+              bindinput="onCampusPassword"
+            />
+          </view>
+          <view class="ai-actions">
+            <view class="btn btn-sm btn-primary grow {{campusSaving ? 'disabled' : ''}}" hover-class="hover" bindtap="saveCampus">{{campusSaving ? '保存中…' : '保存校区配置'}}</view>
+          </view>
+          <view class="hint-text ai-hint">把校区码和校区密码发给本校同学，不要公开发布。</view>
+        </view>
+      </view>
+
       <view class="toolbar">
         <input
           class="input search"
@@ -206,6 +247,7 @@
 
           <view class="u-meta">
             <text>注册 {{item.createdText}}</text>
+            <text wx:if="{{item.campusCode}}">{{item.campusName || '校区'}} · 校区码 {{item.campusCode}}</text>
             <text>登录 {{item.lastLoginText}}</text>
             <text>商品 {{item.items || 0}} · 订单 {{item.orders || 0}}</text>
           </view>

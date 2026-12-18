@@ -661,6 +661,32 @@
 
     <section class="card">
       <div class="card-head">
+        <div class="card-title">校区核验 <span class="count">注册时需要输入</span></div>
+        <div class="spacer"></div>
+        <span class="badge" id="campusBadge">已启用</span>
+      </div>
+      <form class="ai-form" id="campusForm" autocomplete="off">
+        <div class="ai-grid">
+          <label class="field">
+            <span>校区码（4 位数字）</span>
+            <input class="input" id="campusCode" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="例如 1234" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>校区密码（4 位数字）</span>
+            <input class="input" id="campusPassword" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="例如 5678" autocomplete="off">
+          </label>
+        </div>
+        <p class="form-error" id="campusError"></p>
+        <div class="ai-actions">
+          <span class="spacer"></span>
+          <button class="btn small" type="submit" id="campusSave">保存校区配置</button>
+        </div>
+        <p class="hint">同学注册时必须同时输入正确的校区码和校区密码才能通过核验；保存后立即生效。这里修改的是「默认校区」；要添加多个校区或批量导入学生，请到 <a href="/user" style="color:var(--accent);font-weight:600">学生 / 校区管理</a>。</p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
         <div class="card-title">账号列表 <span class="count" id="userCount"></span></div>
         <div class="spacer"></div>
         <div class="search">
@@ -675,6 +701,7 @@
             <tr>
               <th>用户</th>
               <th>班级</th>
+              <th>校区码</th>
               <th>密码</th>
               <th>注册时间</th>
               <th>最近登录</th>
@@ -798,6 +825,11 @@
   const aiError = $('#aiError');
   const aiClear = $('#aiClear');
   const aiSave = $('#aiSave');
+  const campusForm = $('#campusForm');
+  const campusCode = $('#campusCode');
+  const campusPassword = $('#campusPassword');
+  const campusError = $('#campusError');
+  const campusSave = $('#campusSave');
   const clearItems = $('#clearItems');
   const clearUsers = $('#clearUsers');
   const rowItems = $('#rowItems');
@@ -930,6 +962,9 @@
     aiBadge.textContent = s.configured ? '已配置' : '未配置';
     aiBadge.className = 'badge' + (s.configured ? ' live' : '');
     aiClear.disabled = !s.configured;
+    campusCode.value = s.campusCode || '';
+    campusPassword.value = s.campusPassword || '';
+    campusError.classList.remove('show');
   }
 
   function visibleUsers() {
@@ -966,6 +1001,7 @@
           '<div><div class="name">' + esc(u.realName || '未填写') + '</div><div class="handle">@' + esc(u.username) + ' · ' + esc(u.id) +
           (u.online ? ' <span class="badge live">在线</span>' : '') + '</div></div></div></td>' +
         '<td class="muted">' + esc(u.className || '—') + '</td>' +
+        '<td class="mono muted">' + esc(u.campusCode || '—') + '</td>' +
         '<td><div class="pw-cell">' + passwordCell(u) + '</div></td>' +
         '<td class="time">' + fmt(u.createdAt) + '</td>' +
         '<td class="time">' + (u.lastLogin ? fmt(u.lastLogin) : '<span class="muted">从未登录</span>') + '</td>' +
@@ -1315,6 +1351,45 @@
       renderLogs();
     } catch (err) {
       toast(err.message);
+    }
+  });
+
+  /* ---------- 校区核验配置 ---------- */
+  campusForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    campusError.classList.remove('show');
+    const code = campusCode.value.trim();
+    const password = campusPassword.value.trim();
+    if (!/^\d{4}$/.test(code)) {
+      campusError.textContent = '校区码需要是 4 位数字';
+      campusError.classList.add('show');
+      return;
+    }
+    if (!/^\d{4}$/.test(password)) {
+      campusError.textContent = '校区密码需要是 4 位数字';
+      campusError.classList.add('show');
+      return;
+    }
+    campusSave.disabled = true;
+    campusSave.textContent = '保存中…';
+    try {
+      const data = await request('/api/monitor/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campusCode: code, campusPassword: password }),
+      });
+      state.settings = data.settings || data;
+      renderSettings();
+      toast('校区配置已保存');
+      const logs = await request('/api/monitor/logs');
+      state.logs = logs.logs || [];
+      renderLogs();
+    } catch (err) {
+      campusError.textContent = err.message;
+      campusError.classList.add('show');
+    } finally {
+      campusSave.disabled = false;
+      campusSave.textContent = '保存校区配置';
     }
   });
 

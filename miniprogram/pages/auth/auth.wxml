@@ -3,7 +3,7 @@
     <view class="auth-brand">
       <view class="brand-mark">拾</view>
       <view class="brand-title">{{mode === 'login' ? '欢迎回到拾集' : '加入拾集'}}</view>
-      <view class="brand-sub">{{mode === 'login' ? '登录后就能发布、申请和私信' : '只需要班级和姓名，同学之间更好找到彼此'}}</view>
+      <view class="brand-sub">{{mode === 'login' ? '登录后就能发布、申请和私信' : '填写校区码核验身份，同学之间更好找到彼此'}}</view>
     </view>
 
     <view class="auth-card">
@@ -103,6 +103,36 @@
               />
             </view>
           </view>
+          <view class="form-grid">
+            <view class="field">
+              <view class="label">校区码</view>
+              <input
+                class="input"
+                type="number"
+                value="{{campusCode}}"
+                maxlength="4"
+                placeholder="4 位数字"
+                placeholder-class="input-placeholder"
+                data-field="campusCode"
+                bindinput="onField"
+              />
+            </view>
+            <view class="field">
+              <view class="label">校区密码</view>
+              <input
+                class="input"
+                password
+                type="text"
+                value="{{campusPassword}}"
+                maxlength="4"
+                placeholder="4 位数字"
+                placeholder-class="input-placeholder"
+                data-field="campusPassword"
+                bindinput="onField"
+              />
+            </view>
+          </view>
+          <view class="auth-hint">校区码和校区密码向管理员获取，核验通过后才能注册。</view>
           <view class="field">
             <view class="label">用户名 <text class="hint">3~16 位，登录时使用</text></view>
             <input
@@ -117,7 +147,7 @@
           </view>
           <view class="form-grid">
             <view class="field">
-              <view class="label">密码</view>
+              <view class="label">登录密码</view>
               <input
                 class="input"
                 password

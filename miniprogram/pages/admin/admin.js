@@ -29,6 +29,9 @@ Page({
     aiBaseUrl: 'https://api.deepseek.com',
     aiModel: 'deepseek-chat',
     aiSaving: false,
+    campusCode: '',
+    campusPassword: '',
+    campusSaving: false,
   },
 
   onLoad() {
@@ -247,6 +250,10 @@ Page({
       model: s.model || 'deepseek-chat',
     };
     this.setData({ ai, aiKey: '', aiBaseUrl: ai.baseUrl, aiModel: ai.model });
+    this.setData({
+      campusCode: s.campusCode || '',
+      campusPassword: s.campusPassword || '',
+    });
   },
 
   onAiKey(e) {
@@ -306,6 +313,39 @@ Page({
         }
       },
     });
+  },
+
+  /* ---------------- 校区核验配置 ---------------- */
+
+  onCampusCode(e) {
+    this.setData({ campusCode: e.detail.value });
+  },
+
+  onCampusPassword(e) {
+    this.setData({ campusPassword: e.detail.value });
+  },
+
+  async saveCampus() {
+    if (this.data.campusSaving) return;
+    const campusCode = String(this.data.campusCode || '').trim();
+    const campusPassword = String(this.data.campusPassword || '').trim();
+    if (!/^\d{4}$/.test(campusCode)) return wx.showToast({ title: '校区码需要是 4 位数字', icon: 'none' });
+    if (!/^\d{4}$/.test(campusPassword)) return wx.showToast({ title: '校区密码需要是 4 位数字', icon: 'none' });
+    this.setData({ campusSaving: true });
+    try {
+      const d = await api.request('/api/monitor/settings', {
+        method: 'POST',
+        admin: true,
+        data: { campusCode, campusPassword },
+      });
+      this.applySettings(d.settings || d);
+      wx.showToast({ title: '校区码配置已保存', icon: 'none' });
+    } catch (e) {
+      if (e.status === 401) this.setData({ authed: false });
+      else wx.showToast({ title: e.message || '保存失败', icon: 'none' });
+    } finally {
+      this.setData({ campusSaving: false });
+    }
   },
 
   _findUser(id) {
