@@ -142,7 +142,7 @@
             busy="{{submitting}}"
             bind:confirm="publishConfirm"
           />
-          <view class="hint-text">只接受合规的校园闲置。作业代写、代考、打架约架、管制刀具、违禁品等内容会被拒绝。</view>
+          <view class="hint-text">只接受合规的校园闲置。作业代写、代考、打架约架、管制刀具、枪支模型、赌博物品、现金、违禁品等内容会被拒绝。</view>
           <view class="hint-text">上架后可以在「我的生意」里查看申请、同意或拒绝，售罄会自动下架。</view>
         </view>
       </view>

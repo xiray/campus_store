@@ -430,12 +430,34 @@ async function main() {
   });
 
   await t('发布违规内容 400', async () => {
-    const r = await post('/api/items', {
-      body: { title: '代写作业', description: '需要代写', condition: 9, qty: 1, price: 10, category: '其他', images: [imageUrl] },
-      token: users.seller.token,
-    });
-    eq(r.status, 400);
-    ok(/不能发布/.test(r.data.error || ''), '错误提示不对');
+    const cases = [
+      ['代写作业', '需要代写', '学术作弊'],
+      ['全新扑克牌', '一副未拆封', '赌博物品'],
+      ['骰子筹码套装', '桌游配件齐全', '赌具'],
+      ['1:1 合金枪模型', '可拆卸的步枪模型，带枪托', '枪支模型'],
+      ['木质长枪模型', '外观完整，适合收藏', '枪支模型'],
+      ['出闲置现金', '百元现钞若干', '现金'],
+      ['美元纸币', '全新连号，可换汇', '外币'],
+    ];
+    for (const [title, description, label] of cases) {
+      const r = await post('/api/items', {
+        body: { title, description, condition: 9, qty: 1, price: 10, category: '其他', images: [imageUrl] },
+        token: users.seller.token,
+      });
+      eq(r.status, 400, label);
+      ok(/不能发布/.test(r.data.error || ''), label + ' 错误提示不对');
+    }
+  });
+
+  await t('常见生活用品不会被误拦（水枪 / 手枪钻 / 麻将凉席）', async () => {
+    for (const title of ['儿童水枪', '手枪钻', '麻将凉席']) {
+      const r = await post('/api/ai/describe', {
+        body: { image: PNG, title, category: '其他', condition: 8 },
+        token: users.seller.token,
+      });
+      eq(r.status, 200, title);
+      ok(!r.data.blocked, title + ' 不应被内容安全拦截');
+    }
   });
 
   await t('发布商品 A（书籍 / 库存 2 / 30 元）', async () => {
@@ -856,6 +878,15 @@ async function main() {
     eq(r.status, 200);
     eq(r.data.blocked, true);
     eq(r.data.category, '');
+  });
+
+  await t('AI 内容安全覆盖扑克牌 / 枪模型 / 现金', async () => {
+    for (const title of ['扑克牌', 'AK47 枪模型', '出闲置现金']) {
+      const r = await post('/api/ai/describe', { body: { image: PNG, title, category: '其他', condition: 8 }, token: users.seller.token });
+      eq(r.status, 200, title);
+      eq(r.data.blocked, true, title);
+      eq(r.data.category, '', title);
+    }
   });
 
   await t('AI 未登录 401', async () => {
