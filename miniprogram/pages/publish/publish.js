@@ -28,6 +28,8 @@ Page({
   },
 
   onLoad() {
+    // 记录上一次由 AI 按钮填入的字段值，用来区分「用户自己写的」和「AI 写的」
+    this._aiFilled = {};
     this.loadCategories();
   },
 
@@ -98,7 +100,6 @@ Page({
         im.path === path ? Object.assign({}, im, { url, loading: false }) : im
       );
       this.setData({ images });
-      if (images[0] && images[0].path === path && !this.data.description.trim()) this.runAI(false);
     } catch (e) {
       const images = this.data.images.map((im) =>
         im.path === path ? Object.assign({}, im, { loading: false, failed: true }) : im
@@ -126,21 +127,27 @@ Page({
 
   /* ---------------- AI ---------------- */
 
+  // 只在用户点按钮时生成：上传/换图/失焦都不再自动调用 AI
   onAiTap() {
-    this.runAI(true);
+    this.runAI();
   },
 
-  async runAI(overwrite) {
+  async runAI() {
     if (this.data.aiBusy) return;
     const first = this.data.images[0];
     if (!first) return wx.showToast({ title: '先上传一张商品图片', icon: 'none' });
     this.setData({ aiBusy: true, aiState: '正在看图片，生成名称、价格、分类和描述…' });
     try {
       const image = await api.imageToDataUrl(first.path);
+      // 旧图 AI 填的名称/分类不再当作提示词发给服务端，避免换图后结果仍被旧商品带偏；
+      // 用户自己输入或选择的仍然作为参考。
+      const aiFilled = this._aiFilled || {};
+      const titleHint = aiFilled.title === this.data.title ? '' : (this.data.title || '').trim();
+      const categoryHint = aiFilled.category === this.data.category ? '' : this.data.category;
       const r = await api.post('/api/ai/describe', {
         image,
-        title: (this.data.title || '').trim(),
-        category: this.data.category,
+        title: titleHint,
+        category: categoryHint,
         condition: this.data.condition,
       });
       if (r.reason === 'blocked' || r.blocked) {
@@ -150,15 +157,14 @@ Page({
         return;
       }
       const patch = {};
-      const hasTitle = !!(this.data.title || '').trim();
-      const hasPrice = !!String(this.data.price || '').trim();
-      const hasDesc = !!(this.data.description || '').trim();
-      if ((overwrite || !hasTitle) && r.title) patch.title = r.title;
-      if ((overwrite || !hasPrice) && r.price != null) patch.price = String(r.price);
-      if ((overwrite || !hasDesc) && r.description) patch.description = r.description;
+      // 用户明确点了按钮：按当前第一张图重新填写，覆盖旧内容
+      if (r.title) patch.title = r.title;
+      if (r.price != null) patch.price = String(r.price);
+      if (r.description) patch.description = r.description;
       // AI 也会挑一个分类，选中的分类会同步高亮；后面手动点分类可以再改
       if (r.category && this.data.categories.indexOf(r.category) >= 0) patch.category = r.category;
       this.setData(patch);
+      this._aiFilled = Object.assign({}, this._aiFilled || {}, patch);
 
       let state = '已生成名称、价格、描述和分类，可以直接修改';
       if (!r.ok) {
@@ -178,12 +184,6 @@ Page({
 
   onTitleInput(e) {
     this.setData({ title: e.detail.value });
-  },
-
-  onTitleBlur() {
-    if (!this.data.description.trim() && this.data.images.length && !this.data.aiBusy) {
-      this.runAI(false);
-    }
   },
 
   onDescInput(e) {
@@ -249,6 +249,7 @@ Page({
         images: images.map((im) => im.url),
       });
       app.globalData.feedDirty = true;
+      this._aiFilled = {};
       this.setData(
         {
           submitting: false,

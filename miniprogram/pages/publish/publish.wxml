@@ -3,7 +3,7 @@
     <empty-state
       icon="＋"
       title="发布闲置需要先登录"
-      text="登录后就能拍照上架，AI 会帮你填好名称、价格和描述。"
+      text="登录后就能拍照上架，还可以点按钮让 AI 填写名称、价格和描述。"
       action="去登录 / 注册"
       bind:action="goAuth"
     />
@@ -14,7 +14,7 @@
     <view class="wrap">
       <view class="section-head">
         <view class="section-title"><text class="idx">卖</text>发布闲置</view>
-        <text class="sub">一图一价，AI 填信息</text>
+        <text class="sub">一图一价，AI 帮你填</text>
       </view>
 
       <view class="panel">
@@ -38,7 +38,7 @@
           </view>
 
           <view class="field">
-            <view class="label">商品名称 <text class="hint">上传首图后 AI 会自动填写，可修改</text></view>
+            <view class="label">商品名称 <text class="hint">点下方「AI 填写信息」按钮生成，可修改</text></view>
             <input
               class="input"
               value="{{title}}"
@@ -46,7 +46,6 @@
               placeholder="例如：高等数学 第七版 教材（几乎全新）"
               placeholder-class="input-placeholder"
               bindinput="onTitleInput"
-              bindblur="onTitleBlur"
             />
           </view>
 
@@ -62,9 +61,9 @@
             />
             <view class="ai-row">
               <view class="btn btn-sm btn-soft {{aiBusy ? 'disabled' : ''}}" hover-class="hover" bindtap="onAiTap">
-                {{aiBusy ? 'AI 生成中…' : '✦ AI 重新生成信息'}}
+                {{aiBusy ? 'AI 生成中…' : '✦ AI 填写信息'}}
               </view>
-              <text class="ai-state">{{aiState}}</text>
+              <text class="ai-state">{{aiState || '不会自动填写；点击按钮会按第一张图重新填写名称、价格、描述和分类'}}</text>
             </view>
           </view>
 
@@ -97,7 +96,7 @@
           </view>
 
           <view class="field">
-            <view class="label">商品类别 <text class="hint">AI 会按图片自动选，可改</text></view>
+            <view class="label">商品类别 <text class="hint">点 AI 按钮时会按图片选择，可改</text></view>
             <view class="chip-row-wrap">
               <view
                 wx:for="{{categories}}"
